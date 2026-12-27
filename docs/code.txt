@@ -1,0 +1,114 @@
+
+
+// Generic GetEnv 
+
+package config
+
+import (
+	"fmt"
+	"os"
+	"strconv"
+	"time"
+)
+
+type EnvValue interface {
+	~string | ~int | ~bool | time.Duration
+}
+
+func getEnv[T EnvValue](key string, fallback T) (T, error) {
+	raw, ok := os.LookupEnv(key)
+	if !ok || raw == "" {
+		return fallback, nil
+	}
+
+	var out any
+	switch any(fallback).(type) {
+	case string:
+		out = raw
+	case int:
+		v, err := strconv.Atoi(raw)
+		if err != nil {
+			return fallback, fmt.Errorf("invalid %s=%q: %w", key, raw, err)
+		}
+		out = v
+	case bool:
+		v, err := strconv.ParseBool(raw)
+		if err != nil {
+			return fallback, fmt.Errorf("invalid %s=%q: %w", key, raw, err)
+		}
+		out = v
+	case time.Duration:
+		v, err := time.ParseDuration(raw)
+		if err != nil {
+			return fallback, fmt.Errorf("invalid %s=%q: %w", key, raw, err)
+		}
+		out = v
+	default:
+		return fallback, fmt.Errorf("unsupported env type for %s", key)
+	}
+
+	return out.(T), nil
+}
+
+Uso: 
+    timeout, err := getEnv("QUERY_TIMEOUT", 10*time.Second)
+    port, err := getEnv("PORT", 8080)
+    debug, err := getEnv("DEBUG", false)
+    host, err := getEnv("DB_HOST", "localhost")
+
+---------------------------------------------------------------------------------
+
+CTE - Common Table Expression
+WITH CustomerOrders AS (
+    SELECT
+        CustomerID,
+        COUNT(*) AS TotalOrders
+    FROM Orders
+    GROUP BY CustomerID
+)
+SELECT
+    CustomerID,
+    TotalOrders
+FROM CustomerOrders
+ORDER BY TotalOrders DESC
+LIMIT 10;
+
+-Ex.
+WITH ventas_altas AS (
+    SELECT cliente_id, SUM(total) AS monto
+    FROM pedidos
+    WHERE estado = 'pagado'
+    GROUP BY cliente_id
+)
+SELECT c.nombre, v.monto
+FROM ventas_altas v
+JOIN clientes c ON c.id = v.cliente_id
+WHERE v.monto > 1000;
+
+-- Organigrama 
+WITH RECURSIVE jerarquia AS (
+    -- 1. Caso base (ancla): empleados sin jefe (raíz)
+    SELECT
+        id,
+        nombre,
+        jefe_id,
+        0 AS nivel,
+        CAST(nombre AS VARCHAR(500)) AS ruta
+    FROM empleados
+    WHERE jefe_id IS NULL
+
+    UNION ALL
+
+    -- 2. Paso recursivo: hijos conectados con el nivel anterior
+    SELECT
+        e.id,
+        e.nombre,
+        e.jefe_id,
+        j.nivel + 1,
+        CONCAT(j.ruta, ' -> ', e.nombre)
+    FROM empleados e
+    JOIN jerarquia j ON e.jefe_id = j.id
+)
+SELECT id, nombre, nivel, ruta
+FROM jerarquia
+ORDER BY nivel, nombre;

@@ -1,0 +1,80 @@
+1) sqlite driver 
+go get modernc.org/sqlite
+
+2) SDK MCP 
+go get github.com/mark3labs/mcp-go
+
+3) Generar executable
+go build -o mcp-northwind.exe 
+
+4) Execute MCp Inspector
+ npx @modelcontextprotocol/inspector ./mcp-northwind
+ npx @modelcontextprotocol/inspector go run ./cmd
+
+5) apply go fmt to all project 
+   go fmt ./...
+
+6) Check compilation errors 
+   go build ./...
+
+7) run tests 
+   go test ./...
+   Si se quiere rejecutar los test desde el principio
+   go test -count=1 ./...
+   go test -race ./...
+
+  - Para que teest sea verbose 
+  go test -v -count=1 ./tests/integration
+
+- Execute test 
+  go test -v -count=1 ./tests/integration -run TestSchemaRepository
+  go test -v -count=1 ./tests/integration -run TestSchemaRepositoryNorthwind
+  go test -v ./tests/integration -run TestExecuteReadQuery
+
+- Ejecutar pruebas con detector de condiciones de carrera
+  go test -race ./...
+
+8) Identify files nto formatted 
+   gofmt -l .
+
+9) gofmt -w . formats all Go files recursively.
+
+10) . Restart the Go language server
+1. Press Ctrl + Shift + P.
+2. Search for Go: Restart Language Server.
+3. Select it and wait a few seconds.
+
+11) List go source file in each package 
+go list -f '{{.GoFiles}}' ./...
+
+
+12) Donde se encuentran los modulos descargados
+    go env GOMODCACHE
+
+13) Limpiar cache modulos descargados
+    go clean -modcache
+
+14) Descargar package en go.mod 
+
+15) compilar 
+go build -o nlda.exe ./cmd
+.\nlda.exe
+
+================================================================================
+
+N)atural L)anguage D)atabase A)ssistant
+
+- Esta es una buena práctica: el Bootstrap es el lugar donde conectamos las 
+implementaciones concretas con las dependencias de la aplicación.
+
+- Buscar documentacion en un package de Go 
+  go doc github.com/modelcontextprotocol/go-sdk/mcp.Tool
+
+- Una buena arquitectura no consiste en escribir menos código hoy, sino en evitar 
+  duplicaciones y acoplamientos que se conviertan en problemas mañana.
+
+- go vet ./internal/domain/...
+  revisa tu código en busca de construcciones sospechosas y posibles bugs que el 
+  compilador no marca como error (porque son sintácticamente válidos), pero que casi 
+  siempre indican un equivocación
+

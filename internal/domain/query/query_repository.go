@@ -1,0 +1,19 @@
+// ----------------------------------------------------------------
+// QueryRepository Interface
+// Define operations to be done to execute queries to the datadabase
+//
+// Yamil Bracho
+// Dic,26, 2026
+// ----------------------------------------------------------------
+
+package query
+
+import "context"
+
+type QueryRepository interface {
+	ExecuteReadQuery(
+		ctx context.Context,
+		statement string,
+		limit int,
+	) (*QueryResults, error)
+}
