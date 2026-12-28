@@ -35,6 +35,7 @@ type DBTX interface {
 type QueryRepository struct {
 	db      DBTX
 	timeout time.Duration
+	maxRows int
 }
 
 // ----------------------------------------------------------------
@@ -43,10 +44,12 @@ type QueryRepository struct {
 func NewQueryRepository(
 	db DBTX,
 	timeout time.Duration,
+	maxRows int,
 ) *QueryRepository {
 	return &QueryRepository{
 		db:      db,
 		timeout: timeout,
+		maxRows: maxRows,
 	}
 }
 
@@ -61,6 +64,14 @@ func (qr *QueryRepository) ExecuteReadQuery(
 
 	if limit <= 0 {
 		return nil, fmt.Errorf("query limit must be greater than zero")
+	}
+
+	if limit > qr.maxRows {
+		return nil, fmt.Errorf(
+			"query limit exceeds maximum allowed rows: requested %d, maximum %d",
+			limit,
+			qr.maxRows,
+		)
 	}
 
 	// Validate SQL before execution.

@@ -20,6 +20,7 @@ func NewServer(
 	schemaService schemaProvider,
 	relationShipService tableRelationshipReader,
 	queryService readQueryExecutor,
+	defaultLimit int,
 ) (*sdk.Server, error) {
 
 	server := sdk.NewServer(
@@ -98,12 +99,12 @@ func NewServer(
 	}
 
 	// Registers execute_read_query tool.
-	executeReadQueryHandler := NewExecuteReadQueryHandler(queryService)
+	executeReadQueryHandler := NewExecuteReadQueryHandler(queryService, defaultLimit)
 	if err := registerTool(
 		server,
 		&sdk.Tool{
 			Name:        "execute_read_query",
-			Description: "Executes a read-only SQL SELECT query against the Northwind database and returns the result rows. Requires a positive row limit.",
+			Description: "Executes a read-only SQL SELECT query against the Northwind database. If the row limit is omitted, the configured default limit is used.",
 		},
 		executeReadQueryHandler.Handle,
 	); err != nil {

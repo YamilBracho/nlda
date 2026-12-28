@@ -36,7 +36,8 @@ type ExecuteReadQueryInput struct {
 
 // ExecuteReadQueryHandler handles the execute_read_query MCP tool.
 type ExecuteReadQueryHandler struct {
-	service readQueryExecutor
+	service      readQueryExecutor
+	defaultLimit int
 }
 
 // ----------------------------------------------------------------
@@ -44,10 +45,12 @@ type ExecuteReadQueryHandler struct {
 // ----------------------------------------------------------------
 func NewExecuteReadQueryHandler(
 	service readQueryExecutor,
+	defaultLimit int,
 ) *ExecuteReadQueryHandler {
 
 	return &ExecuteReadQueryHandler{
-		service: service,
+		service:      service,
+		defaultLimit: defaultLimit,
 	}
 }
 
@@ -66,14 +69,26 @@ func (h *ExecuteReadQueryHandler) Handle(
 		return nil, domquery.QueryResults{}, fmt.Errorf("execute_read_query: statement is required")
 	}
 
-	if input.Limit <= 0 {
-		return nil, domquery.QueryResults{}, fmt.Errorf("execute_read_query: limit must be greater than zero")
+	// Use configured default when limit is omitted or zero.
+	limit := input.Limit
+	if limit < 0 {
+		return nil, domquery.QueryResults{},
+			fmt.Errorf("execute_read_query: configured default limit must be greater than zero")
+	}
+
+	if limit == 0 {
+		if h.defaultLimit <= 0 {
+			return nil, domquery.QueryResults{},
+				fmt.Errorf("execute_read_query: configured default limit must be greater than zero")
+		}
+
+		limit = h.defaultLimit
 	}
 
 	results, err := h.service.ExecuteReadQuery(
 		ctx,
 		statement,
-		input.Limit,
+		limit,
 	)
 	if err != nil {
 		return nil, domquery.QueryResults{}, fmt.Errorf("execute_read_query: %w", err)

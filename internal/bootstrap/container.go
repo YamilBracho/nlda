@@ -67,14 +67,19 @@ func New(ctx context.Context) (*Container, error) {
 	relationshipService := application.NewRelationshipService(schemaService)
 
 	// Creates QueryRepository and QueryService
-	queryRepository := sqlite.NewQueryRepository(db, cfg.QueryTimeout)
-	queryService := appquery.NewQueryService(queryRepository)
+	queryRepository := sqlite.NewQueryRepository(
+		db,
+		cfg.QueryTimeout,
+		cfg.MaxRows,
+	)
+	queryService := appquery.NewQueryService(queryRepository, cfg.Limit, cfg.MaxRows)
 
 	// Create MCP Server
 	server, err := inboundmcp.NewServer(
 		schemaService,
 		relationshipService,
 		queryService,
+		cfg.Limit,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("initialize MCP server: %w", err)

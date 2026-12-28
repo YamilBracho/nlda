@@ -125,6 +125,34 @@ func TestExecuteReadQuery_RejectsWriteInsideCTE(t *testing.T) {
 	}
 }
 
+func TestExecuteReadQuery_RejectsZeroLimit(t *testing.T) {
+	repository, _ := setupQueryRepository(t)
+
+	_, err := repository.ExecuteReadQuery(
+		context.Background(),
+		"SELECT * FROM Customers",
+		0,
+	)
+
+	if err == nil {
+		t.Fatal("expected error for zero limit")
+	}
+}
+
+func TestExecuteReadQuery_RejectsExcessiveLimit(t *testing.T) {
+	repository, _ := setupQueryRepository(t)
+
+	_, err := repository.ExecuteReadQuery(
+		context.Background(),
+		"SELECT * FROM Customers",
+		1001,
+	)
+
+	if err == nil {
+		t.Fatal("expected error for excessive limit")
+	}
+}
+
 // ---------------------------------------------------------------------
 // Local functions
 // ---------------------------------------------------------------------
@@ -183,7 +211,7 @@ func setupQueryRepository(
 		t.Fatalf("open read-only test database: %v", err)
 	}
 
-	repository := sqlite.NewQueryRepository(db, 10*time.Second)
+	repository := sqlite.NewQueryRepository(db, 10*time.Second, 1000)
 
 	return repository, db
 }

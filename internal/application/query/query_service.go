@@ -11,20 +11,29 @@ package query
 
 import (
 	"context"
+	"fmt"
 	domquery "nlda/internal/domain/query"
 )
 
 // Service definition
 type QueryService struct {
 	repository domquery.QueryRepository
+	defaultLimit int
+	maxRows int
 }
 
 // ----------------------------------------------------------------
 // Constructor
 // ----------------------------------------------------------------
-func NewQueryService(repository domquery.QueryRepository) *QueryService {
+func NewQueryService(
+	repository domquery.QueryRepository,
+	defaultLimit int,
+	maxRows int,
+) *QueryService {
 	return &QueryService{
 		repository: repository,
+		defaultLimit: defaultLimit,
+		maxRows: maxRows,
 	}
 }
 
@@ -36,6 +45,29 @@ func (s *QueryService) ExecuteReadQuery(
 	statement string,
 	limit int,
 ) (*domquery.QueryResults, error) {
+
+	 // 1. Reject negative limits.
+	if limit < 0 {
+        return nil, fmt.Errorf("limit must not be negative")
+    }
+
+	// 2. Use defaultLimit when limit is zero.
+	if limit == 0 {
+		if s.defaultLimit <= 0 {
+			return nil, fmt.Errorf("configured default limit must be greater than zero")
+		}
+		limit = s.defaultLimit
+	}
+
+
+	 // 3. Validate the effective limit.
+	if limit > s.maxRows {
+		return nil, fmt.Errorf(
+			"query limit exceeds maximum allowed rows: requested %d, maximum %d",
+			limit,
+			s.maxRows,
+		)
+	}
 
 	return s.repository.ExecuteReadQuery(ctx, statement, limit)
 }
