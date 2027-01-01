@@ -79,6 +79,89 @@ func TestValidateReadOnlyQuery(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name: "multiple CTEs accepted",
+			query: `
+				WITH
+					FirstCTE AS (
+						SELECT CustomerID FROM Orders
+					),
+					SecondCTE AS (
+						SELECT CustomerID, COUNT(*) AS Total
+						FROM Orders
+						GROUP BY CustomerID
+					)
+				SELECT * FROM SecondCTE
+			`,
+			wantErr: false,
+		},
+		{
+			name: "nested subqueries accepted",
+			query: `
+				WITH CustomerData AS (
+					SELECT CustomerID
+					FROM Orders
+					WHERE CustomerID IN (
+						SELECT CustomerID FROM Customers
+					)
+				)
+				SELECT * FROM CustomerData
+			`,
+			wantErr: false,
+		},
+		{
+			name: "CTE followed by UPDATE rejected",
+			query: `
+				WITH CustomerData AS (
+					SELECT CustomerID FROM Customers
+				)
+				UPDATE Customers
+				SET CompanyName = 'Test'
+			`,
+			wantErr: true,
+		},
+		{
+			name: "CTE followed by DELETE rejected",
+			query: `
+				WITH CustomerData AS (
+					SELECT CustomerID FROM Customers
+				)
+				DELETE FROM Customers
+			`,
+			wantErr: true,
+		},
+		{
+			name: "CTE followed by INSERT rejected",
+			query: `
+				WITH CustomerData AS (
+					SELECT CustomerID FROM Customers
+				)
+				INSERT INTO Customers (CustomerID)
+				VALUES ('TEST')
+			`,
+			wantErr: true,
+		},
+		{
+			name: "UPDATE keyword inside string accepted",
+			query: `
+				WITH CustomerData AS (
+					SELECT 'UPDATE' AS Description
+				)
+				SELECT * FROM CustomerData
+			`,
+			wantErr: false,
+		},
+		{
+			name: "CTE followed by REPLACE rejected",
+			query: `
+				WITH CustomerData AS (
+					SELECT CustomerID FROM Customers
+				)
+				REPLACE INTO Customers (CustomerID)
+				VALUES ('TEST')
+			`,
+			wantErr: true,
+		},
+		{
 			name:    "empty statement rejected",
 			query:   "",
 			wantErr: true,

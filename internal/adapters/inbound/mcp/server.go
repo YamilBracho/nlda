@@ -21,6 +21,7 @@ func NewServer(
 	relationShipService tableRelationshipReader,
 	queryService readQueryExecutor,
 	defaultLimit int,
+	naturalLanguageService naturalLanguageQueryService,
 ) (*sdk.Server, error) {
 
 	server := sdk.NewServer(
@@ -107,6 +108,23 @@ func NewServer(
 			Description: "Executes a read-only SQL SELECT query against the Northwind database. If the row limit is omitted, the configured default limit is used.",
 		},
 		executeReadQueryHandler.Handle,
+	); err != nil {
+		return nil, err
+	}
+
+	// Registers ask_database tool
+	askDatabaseHandler := NewAskDatabaseHandler(
+		naturalLanguageService,
+		defaultLimit,
+	)
+
+	if err := registerTool(
+		server,
+		&sdk.Tool{
+			Name:        "ask_database",
+			Description: "Answers natural language questions about the Northwind database by generating and executing read-only SQL queries.",
+		},
+		askDatabaseHandler.Handle,
 	); err != nil {
 		return nil, err
 	}

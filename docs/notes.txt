@@ -16,6 +16,7 @@ go build -o mcp-northwind.exe
 
 6) Check compilation errors 
    go build ./...
+   go build -o NLDA.exe ./cmd
 
 7) run tests 
    go test ./...
@@ -30,6 +31,7 @@ go build -o mcp-northwind.exe
   go test -v -count=1 ./tests/integration -run TestSchemaRepository
   go test -v -count=1 ./tests/integration -run TestSchemaRepositoryNorthwind
   go test -v ./tests/integration -run TestExecuteReadQuery
+  go test -v -count=1 ./tests/integration -run TestNaturalLanguageService_Integration
 
 - Ejecutar pruebas con detector de condiciones de carrera
   go test -race ./...
@@ -78,3 +80,30 @@ implementaciones concretas con las dependencias de la aplicación.
   compilador no marca como error (porque son sintácticamente válidos), pero que casi 
   siempre indican un equivocación
 
+- tree /F internal 
+  Muestar estructura de arbol
+
+- Get-ChildItem .\internal -Recurse -Filter *.go |
+>>     Select-String -Pattern 'type SchemaService|type QueryService|func NewSchemaService|func NewQueryService' -Context 0,20
+
+
+- Mostrar contenido 
+
+Get-ChildItem -Recurse -Filter *.go |
+    Select-String "type LLMProvider|type GenerateSQLRequest|type GeneratedSQL"
+
+- Navegar entre funciones en VSCode 
+    Ctrl-Shift-O 
+    
+=============================================================================
+Ollama
+
+-  irm https://ollama.com/install.ps1 | iex
+- ollama --version 
+
+- Instalar modelo
+   ollama pull qwen2.5-coder:3b
+   ollama run qwen2.5-coder:3b   
+      /bye salir de cli 
+
+  ollama list  lsiat modelos instalados

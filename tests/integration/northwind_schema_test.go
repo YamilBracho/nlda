@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	sqliteadapter "nlda/internal/adapters/outbound/sqlite"
+	"nlda/internal/utils"
 )
 
 func TestSchemaRepositoryNorthwind(t *testing.T) {
@@ -16,6 +17,8 @@ func TestSchemaRepositoryNorthwind(t *testing.T) {
 	dbPath := filepath.Join(
 		"..",
 		"..",
+		"Go",
+		"NLDA",
 		"data",
 		"northwind.db",
 	)
@@ -41,8 +44,13 @@ func TestSchemaRepositoryNorthwind(t *testing.T) {
 
 	t.Log("Northwind database opened successfully")
 
+	databaseName, err := utils.GetDbNameFromPath(absolutePath)
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
+
 	// Initialize repository.
-	repository := sqliteadapter.NewSchemaRepository(db)
+	repository := sqliteadapter.NewSchemaRepository(db, databaseName)
 
 	// Retrieve schema.
 	schema, err := repository.GetSchema(ctx)

@@ -10,32 +10,61 @@ package config
 
 import (
 	"fmt"
-	"github.com/joho/godotenv"
+	"nlda/internal/utils"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"time"
+
+	"github.com/joho/godotenv"
 )
 
-// Define Config valus
+// Config defines the application configuration.
 type Config struct {
 	DatabasePath string
+	DatabaseName string
 	LogLevel     string
+	Warnings     []string
 	QueryTimeout time.Duration
 	Limit        int
 	MaxRows      int
+
+	// LLM
+	LLMProvider  string
+	LLMAPIKey    string
+	LLMModel     string
+	LLMMaxTokens int
 }
 
-// ----------------------------------------------------------------
-// Load config values from environment
-// ----------------------------------------------------------------
+// Load reads and validates configuration values.
 func Load() (*Config, error) {
 
-	// Load .env file
-	loadDotEnv()
+	warnings := []string{}
 
-	// Database Path
+	// Load .env file.
+	if warning := loadDotEnv(); warning != "" {
+		warnings = append(warnings, warning)
+	}
+
+	// Logger Level.
+	logLevel, warning := getEnvValue(
+		"NLDA_LOG_LEVEL",
+		"INFO",
+		parseString,
+		func(v string) bool {
+			return v == "DEBUG" ||
+				v == "ERROR" ||
+				v == "INFO" ||
+				v == "WARN"
+		},
+	)
+	if warning != "" {
+		warnings = append(warnings, warning)
+	}
+
+	// Database Path.
 	dbPath := os.Getenv("NLDA_DB_PATH")
 	if dbPath == "" {
 		dbPath = filepath.Join("data", "northwind.db")
@@ -46,19 +75,13 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
-	// Logger Level
-	logLevel := getEnvValue(
-		"NLDA_LOG_LEVEL",
-		"INFO",
-		parseString,
-		func(v string) bool {
-			return v == "DEBUG" || v == "ERROR" ||
-				v == "INFO" || v == "WARN"
-		},
-	)
+	databaseName, err := utils.GetDbNameFromPath(absolutePath)
+	if err != nil {
+		return nil, err
+	}
 
-	// Query Timeout
-	queryTimeout := getEnvValue(
+	// Query Timeout.
+	queryTimeout, warning := getEnvValue(
 		"NLDA_QUERY_TIMEOUT",
 		10*time.Second,
 		parseDuration,
@@ -66,9 +89,12 @@ func Load() (*Config, error) {
 			return v > 0
 		},
 	)
+	if warning != "" {
+		warnings = append(warnings, warning)
+	}
 
-	// MaxRows
-	maxRows := getEnvValue(
+	// Max Rows.
+	maxRows, warning := getEnvValue(
 		"NLDA_QUERY_MAX_ROWS",
 		1000,
 		parseInt,
@@ -76,10 +102,14 @@ func Load() (*Config, error) {
 			return v > 0
 		},
 	)
+	if warning != "" {
+		warnings = append(warnings, warning)
+	}
 
-	// Limit
+	// Limit.
 	defaultLimit := min(15, maxRows)
-	limit := getEnvValue(
+
+	limit, warning := getEnvValue(
 		"NLDA_QUERY_LIMIT",
 		defaultLimit,
 		parseInt,
@@ -87,48 +117,72 @@ func Load() (*Config, error) {
 			return v > 0 && v <= maxRows
 		},
 	)
+	if warning != "" {
+		warnings = append(warnings, warning)
+	}
 
-	// return full config object
+	// LLM Settings.
+	llmProvider := strings.TrimSpace(os.Getenv("NLDA_LLM_PROVIDER"))
+	llmAPIKey := strings.TrimSpace(os.Getenv("NLDA_LLM_API_KEY"))
+	llmModel := strings.TrimSpace(os.Getenv("NLDA_LLM_MODEL"))
+
+	// LLM Max Tokens.
+	llmMaxTokens, warning := getEnvValue(
+		"NLDA_LLM_MAX_TOKENS",
+		1024,
+		parseInt,
+		func(v int) bool {
+			return v > 0
+		},
+	)
+	if warning != "" {
+		warnings = append(warnings, warning)
+	}
+
 	return &Config{
 		DatabasePath: absolutePath,
+		DatabaseName: databaseName,
 		LogLevel:     logLevel,
+		Warnings:     warnings,
 		QueryTimeout: queryTimeout,
 		Limit:        limit,
 		MaxRows:      maxRows,
+		LLMProvider:  llmProvider,
+		LLMAPIKey:    llmAPIKey,
+		LLMModel:     llmModel,
+		LLMMaxTokens: llmMaxTokens,
 	}, nil
 }
 
-// ----------------------------------------------------------------
-// Utility function to handle key not found cases.
-// If a key is not found, you can pass a default value as string
-// ----------------------------------------------------------------
+// getEnvValue reads, parses and validates an environment variable.
+// It returns the fallback value and a warning when validation fails.
 func getEnvValue[T any](
 	key string,
 	fallback T,
 	parser func(string) (T, error),
 	validator func(T) bool,
-) T {
+) (T, string) {
 
 	value, exists := os.LookupEnv(key)
 
 	if !exists || value == "" {
-		return fallback
+		return fallback, ""
 	}
 
 	parsed, err := parser(value)
 
 	if err != nil || !validator(parsed) {
-		fmt.Printf(
-			"WARNING: Invalid environment variable %s=%q. Using default value: %v\n",
+		warning := fmt.Sprintf(
+			"Invalid environment variable %s=%q. Using default value: %v",
 			key,
 			value,
 			fallback,
 		)
 
-		return fallback
+		return fallback, warning
 	}
 
-	return parsed
+	return parsed, ""
 }
 
 func parseString(value string) (string, error) {
@@ -143,19 +197,27 @@ func parseDuration(value string) (time.Duration, error) {
 	return time.ParseDuration(value)
 }
 
-func loadDotEnv() {
+// loadDotEnv loads the .env file from the project root.
+// It returns a warning instead of writing directly to stdout.
+func loadDotEnv() string {
+
 	_, filename, _, ok := runtime.Caller(0)
 	if !ok {
-		fmt.Println("WARNING: Could not locate config.go")
-		return
+		return "Could not locate config.go"
 	}
 
 	projectRoot := filepath.Clean(
 		filepath.Join(filepath.Dir(filename), "..", ".."),
 	)
+
 	envPath := filepath.Join(projectRoot, ".env")
 
 	if err := godotenv.Load(envPath); err != nil {
-		fmt.Printf("WARNING: Could not load .env file: %v\n", err)
+		return fmt.Sprintf(
+			"Could not load .env file: %v",
+			err,
+		)
 	}
+
+	return ""
 }

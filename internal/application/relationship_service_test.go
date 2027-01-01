@@ -27,6 +27,8 @@ func (m *mockDatabaseSchemaReader) GetDatabaseSchema(
 
 func newTestDatabaseSchema() *domain.DatabaseSchema {
 	return &domain.DatabaseSchema{
+		Name: "northwind",
+		Type: "SQLite",
 		Objects: []domain.DatabaseObject{
 			{
 				Name: "Customers",

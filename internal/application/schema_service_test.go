@@ -25,6 +25,8 @@ func (f *fakeSchemaRepository) GetSchema(
 
 func newTestSchema() *domain.DatabaseSchema {
 	return &domain.DatabaseSchema{
+		Name: "northwind",
+		Type: "SQLite",
 		Objects: []domain.DatabaseObject{
 			{
 				Name: "Customers",

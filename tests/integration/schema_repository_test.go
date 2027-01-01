@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	sqliteadapter "nlda/internal/adapters/outbound/sqlite"
+	"nlda/internal/utils"
 
 	_ "modernc.org/sqlite"
 )
@@ -93,8 +94,13 @@ func TestSchemaRepository(t *testing.T) {
 
 	t.Log("Database opened in read-only mode")
 
+	databaseName, err := utils.GetDbNameFromPath(dbPath)
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
+
 	// Initialize repository.
-	repository := sqliteadapter.NewSchemaRepository(db)
+	repository := sqliteadapter.NewSchemaRepository(db, databaseName)
 
 	// Retrieve database schema.
 	schema, err := repository.GetSchema(ctx)

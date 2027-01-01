@@ -59,6 +59,22 @@ Uso:
 ---------------------------------------------------------------------------------
 
 CTE - Common Table Expression
+
+1)
+WITH
+    CustomerOrders AS (
+        SELECT CustomerID
+        FROM Orders
+    ),
+    CustomerTotals AS (
+        SELECT CustomerID, COUNT(*) AS Total
+        FROM Orders
+        GROUP BY CustomerID
+    )
+SELECT *
+FROM CustomerTotals;
+
+2)
 WITH CustomerOrders AS (
     SELECT
         CustomerID,
@@ -73,7 +89,7 @@ FROM CustomerOrders
 ORDER BY TotalOrders DESC
 LIMIT 10;
 
--Ex.
+3)
 WITH ventas_altas AS (
     SELECT cliente_id, SUM(total) AS monto
     FROM pedidos
@@ -112,3 +128,260 @@ WITH RECURSIVE jerarquia AS (
 SELECT id, nombre, nivel, ruta
 FROM jerarquia
 ORDER BY nivel, nombre;
+
+--------------------------------------------------------------------------
+
+Definición de herramienta y struct en Go
+
+&sdk.Tool{
+	Name: "execute_read_query",
+	Description: "Authoritative and primary source for querying the internal Northwind database (13 tables and 17 views: customers, orders, order details, products, categories, suppliers, employees, shippers, and analytical views). " +
+		"ALWAYS use this tool before web_search for any question about Northwind data, counts, aggregations, relationships, or schema inspection. " +
+		"Do NOT supplement with web_search when this tool returns rows or an empty valid result; only use web_search if the tool returns a connection/execution error or the user explicitly asks for external market/general knowledge. " +
+		"Only read-only SELECT or WITH (CTE) statements are allowed; if the row limit is omitted, the configured default limit is used.",
+	InputSchema: map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"statement": map[string]any{
+				"type":        "string",
+				"minLength":   1,
+				"maxLength":   4000,
+				"description": "Read-only SQL SELECT or CTE (WITH) query against Northwind. Use exact table/column names from the database; do not guess schema from external knowledge.",
+			},
+			"limit": map[string]any{
+				"type":        "integer",
+				"minimum":     1,
+				"maximum":     500,
+				"description": "Optional maximum number of rows to return. Omit to use the server's configured default limit.",
+			},
+		},
+		"required":             []string{"statement"},
+		"additionalProperties": false,
+	},
+}
+
+type ExecuteReadQueryInput struct {
+	Statement string `json:"statement" jsonschema:"required,minLength=1,maxLength=4000,description=Read-only SQL SELECT or WITH query against Northwind"`
+	Limit     *int   `json:"limit,omitempty" jsonschema:"minimum=1,maximum=500,description=Optional maximum number of rows to return; omit for server default"`
+}
+
+func (h *ExecuteReadQueryHandler) Handle(
+	ctx context.Context,
+	_ *sdk.CallToolRequest,
+	input ExecuteReadQueryInput,
+) (*sdk.CallToolResult, domquery.QueryResults, error)
+
+type ExecuteReadQueryInput struct {
+	Statement          string `json:"statement" jsonschema:"required,minLength=1,maxLength=4000,description=Read-only SELECT or WITH query against Northwind"`
+	Limit              *int   `json:"limit,omitempty" jsonschema:"minimum=1,maximum=500,description=Optional row limit; omit to use server default"`
+	IncludeSchemaHints bool   `json:"include_schema_hints,omitempty" jsonschema:"description=Include cached tables and views summary when helpful"`
+}
+
+func BuildReadQuerySchema(base map[string]any, allowedObjects []string) map[string]any {
+	base["additionalProperties"] = false
+
+	props, _ := base["properties"].(map[string]any)
+	if props == nil {
+		props = map[string]any{}
+		base["properties"] = props
+	}
+
+	// Ejemplo: inyectar metadatos o restricciones que los tags no expresan bien
+	if len(allowedObjects) > 0 {
+		base["x-northwind-objects"] = allowedObjects
+	}
+
+	return base
+}
+
+----------------------------------------------------------------------------------------
+
+type Config struct {
+    Timeout time.Duration
+    Headers map[string]string
+}
+
+type RequestOption func(*Config)
+
+func WithTimeout(d time.Duration) RequestOption {
+    return func(c *Config) { c.Timeout = d }
+}
+
+// ... = variadic - Acepta cero, uno o múltiples argumentos del tipo indicado
+func DoRequest(opts ...RequestOption) error {
+    cfg := Config{
+        Timeout: 5 * time.Second, // valores por defecto
+        Headers: map[string]string{},
+    }
+    for _, opt := range opts {
+        if opt != nil {
+            opt(&cfg)
+        }
+    }
+    // usar cfg...
+    return nil
+}
+
+=====================================================================
+
+Config Test 
+
+func TestLoadLLMConfiguration(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		want Config
+	}{
+		{
+			name: "anthropic configuration",
+			env: map[string]string{
+				"NLDA_LLM_PROVIDER":   "anthropic",
+				"NLDA_LLM_MODEL":      "claude-sonnet-5-6",
+				"NLDA_LLM_API_KEY":    "test-api-key",
+				"NLDA_LLM_MAX_TOKENS": "1024",
+			},
+			want: Config{
+				LLMProvider:  "anthropic",
+				LLMModel:     "claude-sonnet-5-6",
+				LLMAPIKey:    "test-api-key",
+				LLMMaxTokens: 1024,
+			},
+		},
+		{
+			name: "ollama configuration",
+			env: map[string]string{
+				"NLDA_LLM_PROVIDER":   "ollama",
+				"NLDA_LLM_MODEL":      "qwen2.5-coder:3b",
+				"NLDA_LLM_API_KEY":    "",
+				"NLDA_LLM_MAX_TOKENS": "2048",
+			},
+			want: Config{
+				LLMProvider:  "ollama",
+				LLMModel:     "qwen2.5-coder:3b",
+				LLMMaxTokens: 2048,
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+
+			got, err := Load()
+			if err != nil {
+				t.Fatalf("Load() unexpected error: %v", err)
+			}
+
+			if got != tt.want {
+				t.Errorf("Load() mismatch\n got: %+v\nwant: %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+=======================================================================================
+
+Si toda la configuración sale de variables de entorno, la variante más limpia en Go es 
+una Factory basada en Registry donde cada constructor lee su propia interfaz EnvSource 
+(o os.LookupEnv). 
+Así evitas if/switch en el despacho y, al mismo tiempo, mantienes los tests fáciles 
+sin depender de mutar el entorno global.
+
+package llm
+
+import (
+	"fmt"
+	"os"
+	"strings"
+)
+
+type Provider interface {
+	Nombre() string
+}
+
+// EnvLookup abstrae el entorno para facilitar tests sin tocar variables globales.
+type EnvLookup func(key string) (string, bool)
+
+type FactoryFunc func(env EnvLookup) (Provider, error)
+
+var providers = map[string]FactoryFunc{
+	"anthropic": newAnthropicFromEnv,
+	"gemini":    newGeminiFromEnv,
+	"ai":        newAIFromEnv,
+	"none":      func(EnvLookup) (Provider, error) { return NoProvider{}, nil },
+}
+
+func NewProviderFromEnv(env EnvLookup) (Provider, error) {
+	if env == nil {
+		env = os.LookupEnv
+	}
+
+	rawID, ok := env("LLM_PROVIDER")
+	if !ok || strings.TrimSpace(rawID) == "" {
+		return NoProvider{}, nil
+	}
+
+	id := strings.ToLower(strings.TrimSpace(rawID))
+	factory, exists := providers[id]
+	if !exists {
+		return nil, fmt.Errorf("provider desconocido: %q", rawID)
+	}
+
+	return factory(env)
+}
+
+Constructores por provider (cada uno exige solo lo suyo)
+
+type Anthropic struct {
+	APIKey string
+	Model  string
+}
+
+func (Anthropic) Nombre() string { return "anthropic" }
+
+func newAnthropicFromEnv(env EnvLookup) (Provider, error) {
+	apiKey, ok := env("ANTHROPIC_API_KEY")
+	if !ok || apiKey == "" {
+		return nil, fmt.Errorf("falta ANTHROPIC_API_KEY")
+	}
+	model, _ := env("ANTHROPIC_MODEL")
+	if model == "" {
+		model = "claude-sonnet-4-5"
+	}
+	return Anthropic{APIKey: apiKey, Model: model}, nil
+}
+
+type Gemini struct {
+	APIKey string
+	Model  string
+}
+
+func (Gemini) Nombre() string { return "gemini" }
+
+func newGeminiFromEnv(env EnvLookup) (Provider, error) {
+	apiKey, ok := env("GEMINI_API_KEY")
+	if !ok || apiKey == "" {
+		return nil, fmt.Errorf("falta GEMINI_API_KEY")
+	}
+	model, _ := env("GEMINI_MODEL")
+	return Gemini{APIKey: apiKey, Model: model}, nil
+}
+
+type AI struct {
+	BaseURL string
+	APIKey  string
+}
+
+func (AI) Nombre() string { return "ai" }
+
+func newAIFromEnv(env EnvLookup) (Provider, error) {
+	baseURL, _ := env("AI_BASE_URL")
+	apiKey, _ := env("AI_API_KEY")
+	return AI{BaseURL: baseURL, APIKey: apiKey}, nil
+}
+
+type NoProvider struct{}
+
+func (NoProvider) Nombre() string { return "none" }

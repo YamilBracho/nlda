@@ -21,6 +21,7 @@ import (
 func validateReadOnlyQuery(statement string) error {
 	statement = strings.TrimSpace(statement)
 
+	// Validate empty statement
 	if statement == "" {
 		return fmt.Errorf("SQL statement cannot be empty")
 	}
@@ -37,11 +38,9 @@ func validateReadOnlyQuery(statement string) error {
 
 	// Extract the first SQL keyword.
 	end := start
-	for end < len(statement) {
-		c := statement[end]
-		if !isSQLIdentifierChar(c) {
-			break
-		}
+
+	for end < len(statement) &&
+		isSQLIdentifierChar(statement[end]) {
 		end++
 	}
 
@@ -50,12 +49,98 @@ func validateReadOnlyQuery(statement string) error {
 	}
 
 	keyword := strings.ToUpper(statement[start:end])
-	if keyword != "SELECT" && keyword != "WITH" {
+
+	switch keyword {
+	case "SELECT":
+	case "WITH":
+		if err := validateWithMainStatement(statement, end); err != nil {
+			return err
+		}
+
+	default:
 		return fmt.Errorf("only SELECT and WITH statements are allowed")
 	}
 
 	// Ensure there is only one SQL statement.
 	return validateSingleStatement(statement)
+}
+
+func validateWithMainStatement(statement string, start int) error {
+	depth := 0
+
+	for i := start; i < len(statement); {
+		next, err := skipSQLTrivia(statement, i)
+		if err != nil {
+			return err
+		}
+
+		i = next
+
+		if i >= len(statement) {
+			break
+		}
+
+		switch statement[i] {
+		case '\'', '"', '`':
+			next, ok := consumeQuoted(statement, i, statement[i])
+			if !ok {
+				return fmt.Errorf("unterminated SQL quoted value")
+			}
+			i = next
+			continue
+
+		case '[':
+			next, ok := consumeUntil(statement, i+1, "]")
+			if !ok {
+				return fmt.Errorf("unterminated SQL identifier")
+			}
+			i = next
+			continue
+
+		case '(':
+			depth++
+			i++
+			continue
+
+		case ')':
+			depth--
+			if depth < 0 {
+				return fmt.Errorf("invalid SQL parentheses")
+			}
+			i++
+			continue
+		}
+
+		if depth == 0 && isSQLIdentifierChar(statement[i]) {
+			end := i
+
+			for end < len(statement) &&
+				isSQLIdentifierChar(statement[end]) {
+				end++
+			}
+
+			keyword := strings.ToUpper(statement[i:end])
+
+			switch keyword {
+			case "SELECT":
+				return nil
+
+			case "INSERT", "UPDATE", "DELETE", "REPLACE":
+				return fmt.Errorf(
+					"WITH statements must end with a SELECT query",
+				)
+			}
+
+			i = end
+			continue
+		}
+
+		i++
+	}
+
+	return fmt.Errorf(
+		"WITH statement must contain a SELECT query",
+	)
 }
 
 // ----------------------------------------------------------------

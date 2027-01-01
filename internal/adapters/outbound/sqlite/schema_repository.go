@@ -25,7 +25,8 @@ import (
 
 // Schema repository definition
 type SchemaRepository struct {
-	db *sql.DB
+	db           *sql.DB
+	databaseName string
 
 	mu           sync.RWMutex
 	cachedSchema *domain.DatabaseSchema
@@ -35,9 +36,13 @@ type SchemaRepository struct {
 // ---------------------------------------------------------------------
 // Constructor
 // ---------------------------------------------------------------------
-func NewSchemaRepository(db *sql.DB) *SchemaRepository {
+func NewSchemaRepository(
+	db *sql.DB,
+	databaseName string,
+) *SchemaRepository {
 	return &SchemaRepository{
-		db: db,
+		db:           db,
+		databaseName: databaseName,
 	}
 }
 
@@ -87,6 +92,8 @@ func (sr *SchemaRepository) loadSchemaFromDB(
 ) (*domain.DatabaseSchema, error) {
 
 	schema := &domain.DatabaseSchema{
+		Name:    sr.databaseName,
+		Type:    "SQLite",
 		Objects: make([]domain.DatabaseObject, 0),
 	}
 

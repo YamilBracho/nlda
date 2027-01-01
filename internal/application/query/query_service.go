@@ -17,9 +17,9 @@ import (
 
 // Service definition
 type QueryService struct {
-	repository domquery.QueryRepository
+	repository   domquery.QueryRepository
 	defaultLimit int
-	maxRows int
+	maxRows      int
 }
 
 // ----------------------------------------------------------------
@@ -31,9 +31,9 @@ func NewQueryService(
 	maxRows int,
 ) *QueryService {
 	return &QueryService{
-		repository: repository,
+		repository:   repository,
 		defaultLimit: defaultLimit,
-		maxRows: maxRows,
+		maxRows:      maxRows,
 	}
 }
 
@@ -46,10 +46,10 @@ func (s *QueryService) ExecuteReadQuery(
 	limit int,
 ) (*domquery.QueryResults, error) {
 
-	 // 1. Reject negative limits.
+	// 1. Reject negative limits.
 	if limit < 0 {
-        return nil, fmt.Errorf("limit must not be negative")
-    }
+		return nil, fmt.Errorf("limit must not be negative")
+	}
 
 	// 2. Use defaultLimit when limit is zero.
 	if limit == 0 {
@@ -59,8 +59,7 @@ func (s *QueryService) ExecuteReadQuery(
 		limit = s.defaultLimit
 	}
 
-
-	 // 3. Validate the effective limit.
+	// 3. Validate the effective limit.
 	if limit > s.maxRows {
 		return nil, fmt.Errorf(
 			"query limit exceeds maximum allowed rows: requested %d, maximum %d",

@@ -10,6 +10,8 @@ package domain
 
 // The whole database
 type DatabaseSchema struct {
+	Name    string           `json:"name"`
+	Type    string           `json:"type"`
 	Objects []DatabaseObject `json:"objects"`
 }
 

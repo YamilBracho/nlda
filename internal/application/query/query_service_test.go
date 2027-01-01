@@ -1,4 +1,3 @@
-
 package query
 
 import (
@@ -14,11 +13,11 @@ import (
 // ----------------------------------------------------------------
 
 type mockQueryRepository struct {
-	called         bool
-	receivedLimit  int
-	receivedSQL    string
-	results        *domquery.QueryResults
-	err            error
+	called        bool
+	receivedLimit int
+	receivedSQL   string
+	results       *domquery.QueryResults
+	err           error
 }
 
 func (m *mockQueryRepository) ExecuteReadQuery(

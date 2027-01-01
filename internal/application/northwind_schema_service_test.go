@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 
 	sqliteadapter "nlda/internal/adapters/outbound/sqlite"
+	"nlda/internal/utils"
 
 	"testing"
 )
@@ -145,6 +146,11 @@ func createNorthwindRepository(t *testing.T) SchemaRepository {
 		t.Fatalf("open Northwind database: %v", err)
 	}
 
+	databaseName, err := utils.GetDbNameFromPath(absolutePath)
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
+
 	// Close the database when the test finishes.
 	t.Cleanup(func() {
 		if err := db.Close(); err != nil {
@@ -152,6 +158,6 @@ func createNorthwindRepository(t *testing.T) SchemaRepository {
 		}
 	})
 
-	return sqliteadapter.NewSchemaRepository(db)
+	return sqliteadapter.NewSchemaRepository(db, databaseName)
 
 }
