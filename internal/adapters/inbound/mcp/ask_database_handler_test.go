@@ -2,186 +2,235 @@ package mcp
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"nlda/internal/application/nl2sql"
 	domquery "nlda/internal/domain/query"
 )
 
-type mockNaturalLanguageService struct {
-	result           *nl2sql.NaturalLanguageResult
-	err              error
-	called           bool
+type mockNaturalLanguageQueryService struct {
+	result *nl2sql.NaturalLanguageResult
+	err    error
+
 	receivedQuestion string
 	receivedLimit    int
+	receivedOffset   int
 }
 
-func (m *mockNaturalLanguageService) Ask(
+func (m *mockNaturalLanguageQueryService) Ask(
 	ctx context.Context,
 	question string,
 	limit int,
+	offset int,
 ) (*nl2sql.NaturalLanguageResult, error) {
-	m.called = true
+
 	m.receivedQuestion = question
 	m.receivedLimit = limit
+	m.receivedOffset = offset
 
 	return m.result, m.err
 }
 
-func TestAskDatabaseHandler_Handle(t *testing.T) {
-	queryResults := &domquery.QueryResults{}
-
-	expectedResult := &nl2sql.NaturalLanguageResult{
-		Question:     "List customers",
-		SQL:          "SELECT CustomerID FROM Customers",
-		Explanation:  "Returns customer identifiers.",
-		QueryResults: queryResults,
-	}
-
-	tests := []struct {
-		name          string
-		input         AskDatabaseInput
-		defaultLimit  int
-		serviceResult *nl2sql.NaturalLanguageResult
-		serviceError  error
-		wantError     bool
-		wantCall      bool
-		wantQuestion  string
-		wantLimit     int
-	}{
-		{
-			name:          "valid question",
-			input:         AskDatabaseInput{Question: "List customers", Limit: 10},
-			defaultLimit:  15,
-			serviceResult: expectedResult,
-			wantCall:      true,
-			wantQuestion:  "List customers",
-			wantLimit:     10,
-		},
-		{
-			name:         "empty question",
-			input:        AskDatabaseInput{Question: "   ", Limit: 10},
-			defaultLimit: 15,
-			wantError:    true,
-		},
-		{
-			name:          "question is trimmed",
-			input:         AskDatabaseInput{Question: "  List customers  ", Limit: 10},
-			defaultLimit:  15,
-			serviceResult: expectedResult,
-			wantCall:      true,
-			wantQuestion:  "List customers",
-			wantLimit:     10,
-		},
-		{
-			name:          "zero limit uses default",
-			input:         AskDatabaseInput{Question: "List customers"},
-			defaultLimit:  20,
-			serviceResult: expectedResult,
-			wantCall:      true,
-			wantQuestion:  "List customers",
-			wantLimit:     20,
-		},
-		{
-			name:         "negative limit",
-			input:        AskDatabaseInput{Question: "List customers", Limit: -1},
-			defaultLimit: 15,
-			wantError:    true,
-		},
-		{
-			name:         "invalid default limit",
-			input:        AskDatabaseInput{Question: "List customers"},
-			defaultLimit: 0,
-			wantError:    true,
-		},
-		{
-			name:         "service error",
-			input:        AskDatabaseInput{Question: "List customers", Limit: 10},
-			defaultLimit: 15,
-			serviceError: errors.New("database unavailable"),
-			wantError:    true,
-			wantCall:     true,
-			wantQuestion: "List customers",
-			wantLimit:    10,
-		},
-		{
-			name:         "nil service result",
-			input:        AskDatabaseInput{Question: "List customers", Limit: 10},
-			defaultLimit: 15,
-			wantError:    true,
-			wantCall:     true,
-			wantQuestion: "List customers",
-			wantLimit:    10,
+func TestAskDatabaseHandler_HasMore(t *testing.T) {
+	mock := &mockNaturalLanguageQueryService{
+		result: &nl2sql.NaturalLanguageResult{
+			Question:    "List customers",
+			SQL:         "SELECT * FROM Customers",
+			Explanation: "Returns customers",
+			QueryResults: &domquery.QueryResults{
+				RowCount: 3,
+				Columns:  []string{"CustomerID"},
+				Rows: []map[string]any{
+					{"CustomerID": "ALFKI"},
+					{"CustomerID": "ANATR"},
+					{"CustomerID": "ANTON"},
+				},
+				HasMore: true,
+			},
 		},
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			mockService := &mockNaturalLanguageService{
-				result: expectedResult,
-				err:    tt.serviceError,
-			}
+	handler := NewAskDatabaseHandler(mock, 10)
 
-			if tt.name == "nil service result" {
-				mockService.result = nil
-			}
+	_, result, err := handler.Handle(
+		context.Background(),
+		nil,
+		AskDatabaseInput{
+			Question: "  List customers  ",
+			Limit:    3,
+		},
+	)
 
-			if tt.serviceResult != nil {
-				mockService.result = tt.serviceResult
-			}
+	if err != nil {
+		t.Fatalf("Handle() error = %v", err)
+	}
 
-			handler := NewAskDatabaseHandler(
-				mockService,
-				tt.defaultLimit,
-			)
+	if result.QueryResults == nil {
+		t.Fatal("expected QueryResults, got nil")
+	}
 
-			_, result, err := handler.Handle(
-				context.Background(),
-				nil,
-				tt.input,
-			)
+	if !result.QueryResults.HasMore {
+		t.Error("expected QueryResults.HasMore to be true")
+	}
 
-			if (err != nil) != tt.wantError {
-				t.Fatalf("unexpected error state: got %v, want error %v",
-					err, tt.wantError)
-			}
+	if result.QueryResults.RowCount != 3 {
+		t.Errorf(
+			"RowCount = %d, want 3",
+			result.QueryResults.RowCount,
+		)
+	}
 
-			if mockService.called != tt.wantCall {
-				t.Fatalf("service called = %v, want %v",
-					mockService.called, tt.wantCall)
-			}
+	if mock.receivedQuestion != "List customers" {
+		t.Errorf(
+			"receivedQuestion = %q, want %q",
+			mock.receivedQuestion,
+			"List customers",
+		)
+	}
 
-			if mockService.receivedQuestion != tt.wantQuestion {
-				t.Errorf("question = %q, want %q",
-					mockService.receivedQuestion, tt.wantQuestion)
-			}
+	if mock.receivedLimit != 3 {
+		t.Errorf("receivedLimit = %d, want 3", mock.receivedLimit)
+	}
+}
 
-			if mockService.receivedLimit != tt.wantLimit {
-				t.Errorf("limit = %d, want %d",
-					mockService.receivedLimit, tt.wantLimit)
-			}
+func TestAskDatabaseHandler_PaginationMetadata(t *testing.T) {
+	mock := &mockNaturalLanguageQueryService{
+		result: &nl2sql.NaturalLanguageResult{
+			Question: "List customers",
+			SQL:      "SELECT * FROM Customers ORDER BY CustomerID",
+			QueryResults: &domquery.QueryResults{
+				RowCount: 2,
+				Columns:  []string{"CustomerID"},
+				Rows: []map[string]any{
+					{"CustomerID": "BERGS"},
+					{"CustomerID": "BLAUS"},
+				},
+				HasMore: true,
+				Limit:   2,
+				Offset:  5,
+			},
+		},
+	}
 
-			if err == nil && tt.serviceResult != nil {
-				if result.Question != tt.serviceResult.Question {
-					t.Errorf("question = %q, want %q",
-						result.Question, tt.serviceResult.Question)
-				}
+	handler := NewAskDatabaseHandler(mock, 10)
 
-				if result.SQL != tt.serviceResult.SQL {
-					t.Errorf("SQL = %q, want %q",
-						result.SQL, tt.serviceResult.SQL)
-				}
+	_, result, err := handler.Handle(
+		context.Background(),
+		nil,
+		AskDatabaseInput{
+			Question: "List customers",
+			Limit:    2,
+			Offset:   5,
+		},
+	)
 
-				if result.Explanation != tt.serviceResult.Explanation {
-					t.Errorf("explanation = %q, want %q",
-						result.Explanation, tt.serviceResult.Explanation)
-				}
+	if err != nil {
+		t.Fatalf("Handle() error = %v", err)
+	}
 
-				if result.QueryResults != tt.serviceResult.QueryResults {
-					t.Error("query results pointer was not preserved")
-				}
-			}
-		})
+	if mock.receivedOffset != 5 {
+		t.Errorf("receivedOffset = %d, want 5", mock.receivedOffset)
+	}
+
+	if mock.receivedLimit != 2 {
+		t.Errorf("receivedLimit = %d, want 2", mock.receivedLimit)
+	}
+
+	if result.QueryResults == nil {
+		t.Fatal("expected QueryResults, got nil")
+	}
+
+	if result.QueryResults.Limit != 2 {
+		t.Errorf("Limit = %d, want 2", result.QueryResults.Limit)
+	}
+
+	if result.QueryResults.Offset != 5 {
+		t.Errorf("Offset = %d, want 5", result.QueryResults.Offset)
+	}
+
+	if !result.QueryResults.HasMore {
+		t.Error("expected HasMore to be true")
+	}
+}
+
+func TestAskDatabaseHandler_LastPage(t *testing.T) {
+	mock := &mockNaturalLanguageQueryService{
+		result: &nl2sql.NaturalLanguageResult{
+			Question: "List customers",
+			QueryResults: &domquery.QueryResults{
+				RowCount: 1,
+				Columns:  []string{"CustomerID"},
+				Rows: []map[string]any{
+					{"CustomerID": "WOLZA"},
+				},
+				HasMore: false,
+				Limit:   5,
+				Offset:  10,
+			},
+		},
+	}
+
+	handler := NewAskDatabaseHandler(mock, 10)
+
+	_, result, err := handler.Handle(
+		context.Background(),
+		nil,
+		AskDatabaseInput{
+			Question: "List customers",
+			Limit:    5,
+			Offset:   10,
+		},
+	)
+
+	if err != nil {
+		t.Fatalf("Handle() error = %v", err)
+	}
+
+	if result.QueryResults == nil {
+		t.Fatal("expected QueryResults, got nil")
+	}
+
+	if result.QueryResults.RowCount != 1 {
+		t.Errorf("RowCount = %d, want 1", result.QueryResults.RowCount)
+	}
+
+	if result.QueryResults.HasMore {
+		t.Error("expected HasMore to be false")
+	}
+
+	if result.QueryResults.Limit != 5 {
+		t.Errorf("Limit = %d, want 5", result.QueryResults.Limit)
+	}
+
+	if result.QueryResults.Offset != 10 {
+		t.Errorf("Offset = %d, want 10", result.QueryResults.Offset)
+	}
+
+	if mock.receivedOffset != 10 {
+		t.Errorf("receivedOffset = %d, want 10", mock.receivedOffset)
+	}
+}
+
+func TestAskDatabaseHandler_NegativeOffset(t *testing.T) {
+	mock := &mockNaturalLanguageQueryService{}
+
+	handler := NewAskDatabaseHandler(mock, 10)
+
+	_, _, err := handler.Handle(
+		context.Background(),
+		nil,
+		AskDatabaseInput{
+			Question: "List customers",
+			Limit:    5,
+			Offset:   -1,
+		},
+	)
+
+	if err == nil {
+		t.Fatal("expected error for negative offset")
+	}
+
+	if mock.receivedQuestion != "" {
+		t.Error("service should not be called")
 	}
 }

@@ -26,6 +26,7 @@ type naturalLanguageQueryService interface {
 		ctx context.Context,
 		question string,
 		limit int,
+		offset int,
 	) (*nl2sql.NaturalLanguageResult, error)
 }
 
@@ -33,6 +34,7 @@ type naturalLanguageQueryService interface {
 type AskDatabaseInput struct {
 	Question string `json:"question" jsonschema:"Natural language question about the database"`
 	Limit    int    `json:"limit" jsonschema:"Maximum number of rows to return"`
+	Offset   int    `json:"offset" jsonschema:"Number of rows to skip before returning results"`
 }
 
 // AskDatabaseHandler handles the ask_database MCP tool.
@@ -77,6 +79,11 @@ func (h *AskDatabaseHandler) Handle(
 			fmt.Errorf("ask_database: limit cannot be negative")
 	}
 
+	if input.Offset < 0 {
+		return nil, nl2sql.NaturalLanguageResult{},
+			fmt.Errorf("ask_database: offset cannot be negative")
+	}
+
 	if limit == 0 {
 		if h.defaultLimit <= 0 {
 			return nil, nl2sql.NaturalLanguageResult{},
@@ -86,7 +93,12 @@ func (h *AskDatabaseHandler) Handle(
 		limit = h.defaultLimit
 	}
 
-	result, err := h.service.Ask(ctx, question, limit)
+	result, err := h.service.Ask(
+		ctx,
+		question,
+		limit,
+		input.Offset,
+	)
 	if err != nil {
 		return nil, nl2sql.NaturalLanguageResult{},
 			fmt.Errorf("ask_database: %w", err)

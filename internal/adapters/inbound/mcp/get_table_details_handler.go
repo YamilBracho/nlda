@@ -56,6 +56,10 @@ func (h *GetTableDetailsHandler) Handle(
 		return nil, GetTableDetailsOutput{}, err
 	}
 
+	if table == nil {
+		return nil, GetTableDetailsOutput{}, domain.ErrTableNotFound
+	}
+
 	return nil, GetTableDetailsOutput{
 		Table: *table,
 	}, nil

@@ -32,6 +32,7 @@ type mockReadQueryExecutor struct {
 	calls   int
 	sql     string
 	limit   int
+	offset  int
 }
 
 func (m *mockLLMProvider) GenerateSQL(
@@ -56,10 +57,12 @@ func (m *mockReadQueryExecutor) ExecuteReadQuery(
 	ctx context.Context,
 	statement string,
 	limit int,
+	offset int,
 ) (*domquery.QueryResults, error) {
 	m.calls++
 	m.sql = statement
 	m.limit = limit
+	m.offset = offset
 
 	return m.results, m.err
 }
@@ -109,6 +112,7 @@ func TestNaturalLanguageService_Ask_Success(t *testing.T) {
 		context.Background(),
 		"  Show me the first 10 customers  ",
 		10,
+		20,
 	)
 
 	if err != nil {
@@ -184,6 +188,11 @@ func TestNaturalLanguageService_Ask_Success(t *testing.T) {
 	if executor.limit != 10 {
 		t.Errorf("expected limit 10, got %d", executor.limit)
 	}
+
+	if executor.offset != 20 {
+		t.Errorf("expected offset 20, got %d", executor.offset)
+	}
+
 }
 
 func TestNaturalLanguageService_Ask_EmptyQuestion(t *testing.T) {
@@ -204,6 +213,7 @@ func TestNaturalLanguageService_Ask_EmptyQuestion(t *testing.T) {
 		context.Background(),
 		"   ",
 		10,
+		0,
 	)
 
 	if !errors.Is(err, ErrEmptyQuestion) {
@@ -216,6 +226,48 @@ func TestNaturalLanguageService_Ask_EmptyQuestion(t *testing.T) {
 
 	if schema.calls != 0 || llm.calls != 0 || executor.calls != 0 {
 		t.Error("no dependencies should be called for an empty question")
+	}
+}
+
+func TestNaturalLanguageService_Ask_NegativeOffset(t *testing.T) {
+	llm := &mockLLMProvider{}
+
+	schema := &mockSchemaContextProvider{
+		context: "DATABASE: Northwind",
+	}
+
+	executor := &mockReadQueryExecutor{}
+
+	promptBuilder := NewSQLPromptBuilder(
+		"SQLite",
+		NewNorthwindBusinessGlossary(),
+	)
+
+	service := NewNaturalLanguageService(
+		llm,
+		schema,
+		promptBuilder,
+		executor,
+		nil,
+	)
+
+	result, err := service.Ask(
+		context.Background(),
+		"Show customers",
+		10,
+		-1,
+	)
+
+	if err == nil {
+		t.Fatal("expected error for negative offset")
+	}
+
+	if result != nil {
+		t.Error("expected nil result")
+	}
+
+	if schema.calls != 0 || llm.calls != 0 || executor.calls != 0 {
+		t.Error("no dependencies should be called for negative offset")
 	}
 }
 
@@ -241,6 +293,7 @@ func TestNaturalLanguageService_Ask_SchemaError(t *testing.T) {
 		context.Background(),
 		"Show customers",
 		10,
+		0,
 	)
 
 	if !errors.Is(err, expectedErr) {
@@ -270,6 +323,7 @@ func TestNaturalLanguageService_Ask_EmptySchemaContext(t *testing.T) {
 		context.Background(),
 		"Show customers",
 		10,
+		0,
 	)
 
 	if !errors.Is(err, ErrEmptySchemaContext) {
@@ -305,6 +359,7 @@ func TestNaturalLanguageService_Ask_LLMError(t *testing.T) {
 		context.Background(),
 		"Show customers",
 		10,
+		0,
 	)
 
 	if !errors.Is(err, expectedErr) {
@@ -340,6 +395,7 @@ func TestNaturalLanguageService_Ask_EmptyGeneratedSQL(t *testing.T) {
 		context.Background(),
 		"Show customers",
 		10,
+		0,
 	)
 
 	if !errors.Is(err, ErrEmptyGeneratedSQL) {
@@ -381,6 +437,7 @@ func TestNaturalLanguageService_Ask_ExecutorError(t *testing.T) {
 		context.Background(),
 		"Show customers",
 		10,
+		0,
 	)
 
 	if !errors.Is(err, expectedErr) {
@@ -415,6 +472,7 @@ func TestNaturalLanguageService_Ask_BusinessMetricUnavailable(t *testing.T) {
 		ctx,
 		"What are the top 5 customers by profit?",
 		5,
+		0,
 	)
 
 	if err != nil {
@@ -484,6 +542,7 @@ func TestNaturalLanguageService_Ask_BusinessMetricAvailable(t *testing.T) {
 		ctx,
 		"What are the top 5 customers by revenue?",
 		5,
+		0,
 	)
 
 	if err != nil {

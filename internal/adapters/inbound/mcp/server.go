@@ -77,7 +77,7 @@ func NewServer(
 		server,
 		&sdk.Tool{
 			Name:        "get_database_schema",
-			Description: "Returns the complete database schema, including tables, views, columns and foreign key relationships.",
+			Description: "Returns the Northwind database schema, including tables, views, columns, and foreign key relationships. Use this tool when the user explicitly requests schema information or when additional schema details are needed for a database development task. For ordinary natural-language data questions, prefer ask_database, which retrieves the schema internally.",
 		},
 		getDatabaseSchemaHandler.Handle,
 	); err != nil {
@@ -105,7 +105,7 @@ func NewServer(
 		server,
 		&sdk.Tool{
 			Name:        "execute_read_query",
-			Description: "Executes a read-only SQL SELECT query against the Northwind database. If the row limit is omitted, the configured default limit is used.",
+			Description: "Executes an existing SQL SELECT or WITH query against the Northwind database. Use this tool only when the user explicitly provides SQL or specifically requests execution of an already prepared SQL statement. Do not use this tool to independently answer natural-language database questions; use ask_database instead.",
 		},
 		executeReadQueryHandler.Handle,
 	); err != nil {
@@ -117,12 +117,11 @@ func NewServer(
 		naturalLanguageService,
 		defaultLimit,
 	)
-
 	if err := registerTool(
 		server,
 		&sdk.Tool{
 			Name:        "ask_database",
-			Description: "Answers natural language questions about the Northwind database by generating and executing read-only SQL queries.",
+			Description: "PRIMARY TOOL for answering natural-language questions about the Northwind database. Use this tool whenever the user asks a question in natural language about database information, business metrics, aggregations, filtering, grouping, or reporting. NLDA handles semantic validation, SQL generation through its configured LLM provider, read-only SQL validation, and query execution. Do not generate SQL yourself for these requests. Do not use execute_read_query as a substitute for this tool.",
 		},
 		askDatabaseHandler.Handle,
 	); err != nil {

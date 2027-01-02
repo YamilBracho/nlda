@@ -15,5 +15,6 @@ type QueryRepository interface {
 		ctx context.Context,
 		statement string,
 		limit int,
+		offset int,
 	) (*QueryResults, error)
 }

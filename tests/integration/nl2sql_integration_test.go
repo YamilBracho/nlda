@@ -2,6 +2,7 @@ package integration
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -76,7 +77,7 @@ func TestNaturalLanguageService_Integration(t *testing.T) {
 				FROM Customers
 				ORDER BY CustomerID
 			`,
-			Explanation: "Retrieves the first five customers.",
+			Explanation: "Retrieves customers ordered by CustomerID..",
 		},
 	}
 
@@ -97,54 +98,150 @@ func TestNaturalLanguageService_Integration(t *testing.T) {
 	)
 
 	// 5. Execute the natural language request.
-	question := "List the first 5 customers"
+	question := "List customers ordered by CustomerID"
 
-	result, err := naturalLanguageService.Ask(
-		ctx,
-		question,
-		5,
-	)
-	if err != nil {
-		t.Fatalf("execute natural language request: %v", err)
+	const pageSize = 5
+	offsets := []int{0, 5, 10}
+
+	seenCustomers := make(map[string]bool)
+
+	for pageIndex, offset := range offsets {
+		t.Run(fmt.Sprintf("page_%d", pageIndex+1), func(t *testing.T) {
+
+			result, err := naturalLanguageService.Ask(
+				ctx,
+				question,
+				pageSize,
+				offset,
+			)
+			if err != nil {
+				t.Fatalf("execute natural language request: %v", err)
+			}
+
+			if result == nil {
+				t.Fatal("expected a result, got nil")
+			}
+
+			if result.Question != question {
+				t.Errorf(
+					"unexpected question: got %q, want %q",
+					result.Question,
+					question,
+				)
+			}
+
+			if result.SQL == "" {
+				t.Error("expected generated SQL, got empty SQL")
+			}
+
+			if result.Explanation != mockLLM.response.Explanation {
+				t.Errorf(
+					"unexpected explanation: got %q, want %q",
+					result.Explanation,
+					mockLLM.response.Explanation,
+				)
+			}
+
+			queryResults := result.QueryResults
+
+			if queryResults == nil {
+				t.Fatal("expected query results, got nil")
+			}
+
+			if queryResults.RowCount != pageSize {
+				t.Errorf(
+					"unexpected row count: got %d, want %d",
+					queryResults.RowCount,
+					pageSize,
+				)
+			}
+
+			if len(queryResults.Rows) != pageSize {
+				t.Fatalf(
+					"unexpected number of rows: got %d, want %d",
+					len(queryResults.Rows),
+					pageSize,
+				)
+			}
+
+			if queryResults.Limit != pageSize {
+				t.Errorf(
+					"unexpected limit: got %d, want %d",
+					queryResults.Limit,
+					pageSize,
+				)
+			}
+
+			if queryResults.Offset != offset {
+				t.Errorf(
+					"unexpected offset: got %d, want %d",
+					queryResults.Offset,
+					offset,
+				)
+			}
+
+			// Northwind has more than 15 customers.
+			if !queryResults.HasMore {
+				t.Error("expected HasMore to be true")
+			}
+
+			expectedColumns := []string{
+				"CustomerID",
+				"CompanyName",
+			}
+
+			if len(queryResults.Columns) != len(expectedColumns) {
+				t.Fatalf(
+					"unexpected columns: got %v, want %v",
+					queryResults.Columns,
+					expectedColumns,
+				)
+			}
+
+			for i, expected := range expectedColumns {
+				if queryResults.Columns[i] != expected {
+					t.Errorf(
+						"unexpected column at position %d: got %q, want %q",
+						i,
+						queryResults.Columns[i],
+						expected,
+					)
+				}
+			}
+
+			// Verify actual customer data and prevent duplicates
+			// across consecutive pages.
+			for rowIndex, row := range queryResults.Rows {
+				if row["CustomerID"] == nil {
+					t.Errorf("row %d has an empty CustomerID", rowIndex)
+					continue
+				}
+
+				if row["CompanyName"] == nil {
+					t.Errorf("row %d has an empty CompanyName", rowIndex)
+					continue
+				}
+
+				customerID := fmt.Sprint(row["CustomerID"])
+
+				if seenCustomers[customerID] {
+					t.Errorf(
+						"duplicate customer across pages: %s",
+						customerID,
+					)
+				}
+
+				seenCustomers[customerID] = true
+			}
+		})
 	}
 
-	// --------------------------------------------------------
-	// 6. Validate the result.
-	// --------------------------------------------------------
-
-	if result == nil {
-		t.Fatal("expected a result, got nil")
-	}
-
-	if result.Question != question {
+	// Verify that the LLM was called once per page.
+	if mockLLM.calls != len(offsets) {
 		t.Errorf(
-			"unexpected question: got %q, want %q",
-			result.Question,
-			question,
-		)
-	}
-
-	if result.SQL == "" {
-		t.Error("expected generated SQL, got empty SQL")
-	}
-
-	if result.Explanation != mockLLM.response.Explanation {
-		t.Errorf(
-			"unexpected explanation: got %q, want %q",
-			result.Explanation,
-			mockLLM.response.Explanation,
-		)
-	}
-
-	if result.QueryResults == nil {
-		t.Fatal("expected query results, got nil")
-	}
-
-	// Verify that the LLM provider was called.
-	if mockLLM.calls != 1 {
-		t.Errorf(
-			"unexpected LLM calls: got %d, want 1",
+			"unexpected LLM calls: got %d, want %d",
 			mockLLM.calls,
+			len(offsets),
 		)
 	}
 
@@ -157,7 +254,7 @@ func TestNaturalLanguageService_Integration(t *testing.T) {
 		t.Error("expected prompt to contain Customers")
 	}
 
-	if !strings.Contains(mockLLM.request.Prompt, "List the first 5 customers") {
+	if !strings.Contains(mockLLM.request.Prompt, question) {
 		t.Error("expected prompt to contain the user question")
 	}
 
@@ -165,55 +262,10 @@ func TestNaturalLanguageService_Integration(t *testing.T) {
 		t.Error("expected prompt to contain the SQL dialect")
 	}
 
-	// Verify the generated SQL was executed against Northwind.
-	queryResults := result.QueryResults
-
-	if queryResults.RowCount != 5 {
+	if len(seenCustomers) != 15 {
 		t.Errorf(
-			"unexpected row count: got %d, want 5",
-			queryResults.RowCount,
+			"unexpected number of unique customers: got %d, want 15",
+			len(seenCustomers),
 		)
-	}
-
-	if len(queryResults.Rows) != 5 {
-		t.Errorf(
-			"unexpected number of rows: got %d, want 5",
-			len(queryResults.Rows),
-		)
-	}
-
-	expectedColumns := []string{
-		"CustomerID",
-		"CompanyName",
-	}
-
-	if len(queryResults.Columns) != len(expectedColumns) {
-		t.Fatalf(
-			"unexpected columns: got %v, want %v",
-			queryResults.Columns,
-			expectedColumns,
-		)
-	}
-
-	for i, expected := range expectedColumns {
-		if queryResults.Columns[i] != expected {
-			t.Errorf(
-				"unexpected column at position %d: got %q, want %q",
-				i,
-				queryResults.Columns[i],
-				expected,
-			)
-		}
-	}
-
-	// Verify that returned rows contain actual customer data.
-	for i, row := range queryResults.Rows {
-		if row["CustomerID"] == nil {
-			t.Errorf("row %d has an empty CustomerID", i)
-		}
-
-		if row["CompanyName"] == nil {
-			t.Errorf("row %d has an empty CompanyName", i)
-		}
 	}
 }

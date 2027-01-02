@@ -13,21 +13,24 @@ import (
 // ----------------------------------------------------------------
 
 type mockQueryRepository struct {
-	called        bool
-	receivedLimit int
-	receivedSQL   string
-	results       *domquery.QueryResults
-	err           error
+	called         bool
+	receivedLimit  int
+	receivedOffset int
+	receivedSQL    string
+	results        *domquery.QueryResults
+	err            error
 }
 
 func (m *mockQueryRepository) ExecuteReadQuery(
 	ctx context.Context,
 	statement string,
 	limit int,
+	offset int,
 ) (*domquery.QueryResults, error) {
 
 	m.called = true
 	m.receivedLimit = limit
+	m.receivedOffset = offset
 	m.receivedSQL = statement
 
 	return m.results, m.err
@@ -46,6 +49,7 @@ func TestExecuteReadQuery_NegativeLimit(t *testing.T) {
 		context.Background(),
 		"SELECT * FROM Customers",
 		-1,
+		0,
 	)
 
 	if err == nil {
@@ -71,6 +75,7 @@ func TestExecuteReadQuery_ZeroLimit(t *testing.T) {
 	_, err := service.ExecuteReadQuery(
 		context.Background(),
 		"SELECT * FROM Customers",
+		0,
 		0,
 	)
 
@@ -105,6 +110,7 @@ func TestExecuteReadQuery_ValidLimit(t *testing.T) {
 		context.Background(),
 		"SELECT * FROM Customers",
 		5,
+		0,
 	)
 
 	if err != nil {
@@ -129,6 +135,7 @@ func TestExecuteReadQuery_ExceedsMaxRows(t *testing.T) {
 		context.Background(),
 		"SELECT * FROM Customers",
 		1001,
+		0,
 	)
 
 	if err == nil {
@@ -152,6 +159,7 @@ func TestExecuteReadQuery_InvalidDefaultLimit(t *testing.T) {
 	_, err := service.ExecuteReadQuery(
 		context.Background(),
 		"SELECT * FROM Customers",
+		0,
 		0,
 	)
 
@@ -177,6 +185,7 @@ func TestExecuteReadQuery_NegativeDefaultLimit(t *testing.T) {
 		context.Background(),
 		"SELECT * FROM Customers",
 		0,
+		0,
 	)
 
 	if err == nil {
@@ -200,6 +209,7 @@ func TestExecuteReadQuery_DefaultLimitExceedsMaxRows(t *testing.T) {
 	_, err := service.ExecuteReadQuery(
 		context.Background(),
 		"SELECT * FROM Customers",
+		0,
 		0,
 	)
 
@@ -229,6 +239,7 @@ func TestExecuteReadQuery_RepositoryError(t *testing.T) {
 		context.Background(),
 		"SELECT * FROM Customers",
 		5,
+		0,
 	)
 
 	if !errors.Is(err, expectedErr) {
@@ -241,5 +252,53 @@ func TestExecuteReadQuery_RepositoryError(t *testing.T) {
 
 	if !repo.called {
 		t.Fatal("repository should have been called")
+	}
+}
+
+func TestExecuteReadQuery_ValidOffset(t *testing.T) {
+	repo := &mockQueryRepository{
+		results: &domquery.QueryResults{},
+	}
+
+	service := NewQueryService(repo, 15, 1000)
+
+	_, err := service.ExecuteReadQuery(
+		context.Background(),
+		"SELECT * FROM Customers",
+		5,
+		20,
+	)
+
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if repo.receivedLimit != 5 {
+		t.Errorf("expected limit 5, got %d", repo.receivedLimit)
+	}
+
+	if repo.receivedOffset != 20 {
+		t.Errorf("expected offset 20, got %d", repo.receivedOffset)
+	}
+}
+
+func TestExecuteReadQuery_NegativeOffset(t *testing.T) {
+	repo := &mockQueryRepository{}
+
+	service := NewQueryService(repo, 15, 1000)
+
+	_, err := service.ExecuteReadQuery(
+		context.Background(),
+		"SELECT * FROM Customers",
+		5,
+		-1,
+	)
+
+	if err == nil {
+		t.Fatal("expected error for negative offset")
+	}
+
+	if repo.called {
+		t.Fatal("repository should not be called")
 	}
 }

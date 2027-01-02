@@ -143,6 +143,73 @@ func validateWithMainStatement(statement string, start int) error {
 	)
 }
 
+// normalizeReadOnlyQuery removes trailing SQL whitespace/comments
+// and an optional statement terminator.
+func normalizeReadOnlyQuery(statement string) (string, error) {
+	statement = strings.TrimSpace(statement)
+
+	if err := validateReadOnlyQuery(statement); err != nil {
+		return "", err
+	}
+
+	lastSignificantEnd := 0
+
+	for i := 0; i < len(statement); {
+		// Skip whitespace and comments.
+		next, err := skipSQLTrivia(statement, i)
+		if err != nil {
+			return "", err
+		}
+
+		if next > i {
+			i = next
+			continue
+		}
+
+		if i >= len(statement) {
+			break
+		}
+
+		switch statement[i] {
+		case '\'', '"', '`':
+			next, ok := consumeQuoted(statement, i, statement[i])
+			if !ok {
+				return "", fmt.Errorf("unterminated SQL quoted value")
+			}
+			i = next
+
+		case '[':
+			next, ok := consumeUntil(statement, i+1, "]")
+			if !ok {
+				return "", fmt.Errorf("unterminated SQL identifier")
+			}
+			i = next
+
+		default:
+			i++
+		}
+
+		lastSignificantEnd = i
+	}
+
+	if lastSignificantEnd == 0 {
+		return "", fmt.Errorf("SQL statement cannot be empty")
+	}
+
+	normalized := strings.TrimSpace(statement[:lastSignificantEnd])
+
+	// Remove the optional final statement terminator.
+	if strings.HasSuffix(normalized, ";") {
+		normalized = strings.TrimSpace(normalized[:len(normalized)-1])
+	}
+
+	if normalized == "" {
+		return "", fmt.Errorf("SQL statement cannot be empty")
+	}
+
+	return normalized, nil
+}
+
 // ----------------------------------------------------------------
 // check is character is valid (_ 0..9 A..z)
 // ----------------------------------------------------------------

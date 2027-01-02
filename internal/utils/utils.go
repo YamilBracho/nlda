@@ -75,7 +75,7 @@ func AppendLine(path, line string) error {
 		}
 	}()
 
-	if _, err := fmt.Fprintln(f, line); err != nil {
+	if _, err := fmt.Fprintln(f, line+"--------------------------\n"); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 

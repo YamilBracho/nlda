@@ -40,11 +40,30 @@ func NewDefaultBusinessMetricCatalog() BusinessMetricCatalog {
 			},
 		},
 		{
+			Name:        "Gross Profit",
+			Description: "Revenue minus the cost of goods sold.",
+			Formula:     "Revenue - Cost of Goods Sold",
+			Dependencies: []string{
+				"Revenue",
+				"Product Cost",
+			},
+		},
+		{
 			Name:        "Shipping Cost",
 			Description: "Shipping expenses recorded for orders.",
 			Formula:     "Freight",
 			RequiredColumns: []MetricColumn{
 				{Table: "Orders", Column: "Freight"},
+			},
+		},
+		{
+			Name:        "Discount",
+			Description: "Reduction applied to the selling price.",
+			Formula:     "UnitPrice * Quantity * Discount",
+			RequiredColumns: []MetricColumn{
+				{Table: "Order Details", Column: "UnitPrice"},
+				{Table: "Order Details", Column: "Quantity"},
+				{Table: "Order Details", Column: "Discount"},
 			},
 		},
 	}

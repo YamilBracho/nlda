@@ -19,6 +19,7 @@ func TestExecuteReadQuery(t *testing.T) {
 		context.Background(),
 		`SELECT CustomerID, CompanyName, City FROM Customers`,
 		10,
+		0,
 	)
 
 	if err != nil {
@@ -63,6 +64,7 @@ func TestExecuteReadQuery_Empty(t *testing.T) {
 		context.Background(),
 		`SELECT CustomerID FROM Customers WHERE CustomerID = 'XXXXX'`,
 		10,
+		0,
 	)
 
 	if err != nil {
@@ -91,6 +93,7 @@ func TestExecuteReadQuery_RejectsWriteStatement(t *testing.T) {
 		ctx,
 		"DELETE FROM Customers",
 		10,
+		0,
 	)
 
 	if err == nil {
@@ -114,6 +117,7 @@ func TestExecuteReadQuery_RejectsWriteInsideCTE(t *testing.T) {
 		context.Background(),
 		statement,
 		10,
+		0,
 	)
 
 	if err != nil {
@@ -132,6 +136,7 @@ func TestExecuteReadQuery_RejectsZeroLimit(t *testing.T) {
 		context.Background(),
 		"SELECT * FROM Customers",
 		0,
+		0,
 	)
 
 	if err == nil {
@@ -146,6 +151,7 @@ func TestExecuteReadQuery_RejectsExcessiveLimit(t *testing.T) {
 		context.Background(),
 		"SELECT * FROM Customers",
 		1001,
+		0,
 	)
 
 	if err == nil {

@@ -80,12 +80,22 @@ func (v *BusinessMetricValidator) Validate(
 func identifyRequestedMetrics(question string) []string {
 	var metrics []string
 
-	if containsAny(question,
-		"profit",
-		"gross profit",
-		"net profit",
-		"profitability",
-	) {
+	// if containsAny(question,
+	// 	"gross profit",
+	// 	"gross profitability",
+	// ) {
+	// 	metrics = append(metrics, "Gross Profit")
+	// } else if containsAny(question,
+	// 	"net profit",
+	// 	"profit",
+	// 	"profitability",
+	// ) {
+	// 	metrics = append(metrics, "Profit")
+	// }
+
+	if containsAny(question, "gross profit") {
+		metrics = append(metrics, "Gross Profit")
+	} else if containsAny(question, "profit", "profitability") {
 		metrics = append(metrics, "Profit")
 	}
 
@@ -214,13 +224,17 @@ func hasTableColumn(
 	for _, line := range strings.Split(schemaContext, "\n") {
 		line = strings.TrimSpace(line)
 
-		if strings.HasPrefix(line, "TABLE: ") {
+		if strings.HasPrefix(line, "TABLE: ") ||
+			strings.HasPrefix(line, "VIEW: ") {
+
 			currentTable = strings.TrimSpace(
-				strings.TrimPrefix(line, "TABLE: "),
+				strings.TrimPrefix(
+					strings.TrimPrefix(line, "TABLE: "),
+					"VIEW: ",
+				),
 			)
 			continue
 		}
-
 		if !strings.EqualFold(currentTable, tableName) {
 			continue
 		}

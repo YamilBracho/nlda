@@ -181,6 +181,16 @@ func TestValidateReadOnlyQuery(t *testing.T) {
 			query:   "SELECT 'unfinished",
 			wantErr: true,
 		},
+		{
+			name:    "UPDATE inside quoted identifier accepted",
+			query:   `SELECT "UPDATE" FROM Customers`,
+			wantErr: false,
+		},
+		{
+			name:    "escaped quotes inside string accepted",
+			query:   `SELECT 'It''s a SELECT; UPDATE example' AS Description`,
+			wantErr: false,
+		},
 	}
 
 	for _, tt := range tests {
@@ -193,6 +203,39 @@ func TestValidateReadOnlyQuery(t *testing.T) {
 
 			if !tt.wantErr && err != nil {
 				t.Fatalf("unexpected error: %v", err)
+			}
+		})
+	}
+}
+
+func TestNormalizeReadOnlyQuery(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{
+			name:  "trailing line comment without semicolon",
+			input: "SELECT * FROM Customers -- end",
+			want:  "SELECT * FROM Customers",
+		},
+		{
+			name:  "trailing block comment without semicolon",
+			input: "SELECT * FROM Customers /* end */",
+			want:  "SELECT * FROM Customers",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := normalizeReadOnlyQuery(tt.input)
+
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+
+			if got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
 			}
 		})
 	}

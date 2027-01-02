@@ -25,6 +25,7 @@ type readQueryExecutor interface {
 		ctx context.Context,
 		statement string,
 		limit int,
+		offset int,
 	) (*domquery.QueryResults, error)
 }
 
@@ -32,6 +33,7 @@ type readQueryExecutor interface {
 type ExecuteReadQueryInput struct {
 	Statement string `json:"statement" jsonschema:"Read-only SQL SELECT statement to execute"`
 	Limit     int    `json:"limit" jsonschema:"Maximum number of rows to return"`
+	Offset    int    `json:"offset" jsonschema:"Number of rows to skip before returning results"`
 }
 
 // ExecuteReadQueryHandler handles the execute_read_query MCP tool.
@@ -76,6 +78,11 @@ func (h *ExecuteReadQueryHandler) Handle(
 			fmt.Errorf("execute_read_query: configured default limit must be greater than zero")
 	}
 
+	if input.Offset < 0 {
+		return nil, domquery.QueryResults{},
+			fmt.Errorf("execute_read_query: offset must not be negative")
+	}
+
 	if limit == 0 {
 		if h.defaultLimit <= 0 {
 			return nil, domquery.QueryResults{},
@@ -89,10 +96,18 @@ func (h *ExecuteReadQueryHandler) Handle(
 		ctx,
 		statement,
 		limit,
+		input.Offset,
 	)
 	if err != nil {
 		return nil, domquery.QueryResults{}, fmt.Errorf("execute_read_query: %w", err)
 	}
 
+	if results == nil {
+		return nil, domquery.QueryResults{},
+			fmt.Errorf("execute_read_query: service returned nil result")
+	}
+
 	return nil, *results, nil
+
+
 }

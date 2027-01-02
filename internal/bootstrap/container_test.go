@@ -383,79 +383,78 @@ func TestNewContainerSuccess(t *testing.T) {
 	}
 }
 
-
 func TestNew(t *testing.T) {
-    // Create a temporary SQLite database.
-    dbPath := filepath.Join(t.TempDir(), "northwind.db")
+	// Create a temporary SQLite database.
+	dbPath := filepath.Join(t.TempDir(), "northwind.db")
 
-    setupDB, err := sql.Open("sqlite", dbPath)
-    if err != nil {
-        t.Fatalf("open setup database: %v", err)
-    }
+	setupDB, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		t.Fatalf("open setup database: %v", err)
+	}
 
-    if err := setupDB.Ping(); err != nil {
-        t.Fatalf("initialize setup database: %v", err)
-    }
+	if err := setupDB.Ping(); err != nil {
+		t.Fatalf("initialize setup database: %v", err)
+	}
 
-    if err := setupDB.Close(); err != nil {
-        t.Fatalf("close setup database: %v", err)
-    }
+	if err := setupDB.Close(); err != nil {
+		t.Fatalf("close setup database: %v", err)
+	}
 
-    // Configure environment variables.
-    t.Setenv("NLDA_DB_PATH", dbPath)
-    t.Setenv("NLDA_LOG_LEVEL", "DEBUG")
-    t.Setenv("NLDA_QUERY_TIMEOUT", "10s")
-    t.Setenv("NLDA_QUERY_MAX_ROWS", "1000")
-    t.Setenv("NLDA_QUERY_LIMIT", "15")
-    t.Setenv("NLDA_LLM_PROVIDER", "ollama")
-    t.Setenv("NLDA_LLM_MODEL", "qwen2.5-coder:3b")
-    t.Setenv("NLDA_LLM_MAX_TOKENS", "1024")
+	// Configure environment variables.
+	t.Setenv("NLDA_DB_PATH", dbPath)
+	t.Setenv("NLDA_LOG_LEVEL", "DEBUG")
+	t.Setenv("NLDA_QUERY_TIMEOUT", "10s")
+	t.Setenv("NLDA_QUERY_MAX_ROWS", "1000")
+	t.Setenv("NLDA_QUERY_LIMIT", "15")
+	t.Setenv("NLDA_LLM_PROVIDER", "ollama")
+	t.Setenv("NLDA_LLM_MODEL", "qwen2.5-coder:3b")
+	t.Setenv("NLDA_LLM_MAX_TOKENS", "1024")
 
-    // Execute the real container constructor.
-    container, err := New(context.Background())
-    if err != nil {
-        t.Fatalf("New() returned unexpected error: %v", err)
-    }
+	// Execute the real container constructor.
+	container, err := New(context.Background())
+	if err != nil {
+		t.Fatalf("New() returned unexpected error: %v", err)
+	}
 
-    if container == nil {
-        t.Fatal("expected container, got nil")
-    }
+	if container == nil {
+		t.Fatal("expected container, got nil")
+	}
 
-    // Verify dependencies.
-    if container.Config == nil {
-        t.Error("expected Config, got nil")
-    }
+	// Verify dependencies.
+	if container.Config == nil {
+		t.Error("expected Config, got nil")
+	}
 
-    if container.Logger == nil {
-        t.Error("expected Logger, got nil")
-    }
+	if container.Logger == nil {
+		t.Error("expected Logger, got nil")
+	}
 
-    if container.DB == nil {
-        t.Error("expected DB, got nil")
-    }
+	if container.DB == nil {
+		t.Error("expected DB, got nil")
+	}
 
-    if container.Server == nil {
-        t.Error("expected MCP Server, got nil")
-    }
+	if container.Server == nil {
+		t.Error("expected MCP Server, got nil")
+	}
 
-    if container.SchemaService == nil {
-        t.Error("expected SchemaService, got nil")
-    }
+	if container.SchemaService == nil {
+		t.Error("expected SchemaService, got nil")
+	}
 
-    if container.RelationshipService == nil {
-        t.Error("expected RelationshipService, got nil")
-    }
+	if container.RelationshipService == nil {
+		t.Error("expected RelationshipService, got nil")
+	}
 
-    if container.QueryService == nil {
-        t.Error("expected QueryService, got nil")
-    }
+	if container.QueryService == nil {
+		t.Error("expected QueryService, got nil")
+	}
 
-    if container.NaturalLanguageService == nil {
-        t.Error("expected NaturalLanguageService, got nil")
-    }
+	if container.NaturalLanguageService == nil {
+		t.Error("expected NaturalLanguageService, got nil")
+	}
 
-    // Release resources.
-    if err := container.Close(); err != nil {
-        t.Errorf("close container: %v", err)
-    }
+	// Release resources.
+	if err := container.Close(); err != nil {
+		t.Errorf("close container: %v", err)
+	}
 }

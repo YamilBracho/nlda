@@ -12,4 +12,7 @@ type QueryResults struct {
 	RowCount int              `json:"row_count"`
 	Columns  []string         `json:"columns"`
 	Rows     []map[string]any `json:"rows"`
+	HasMore  bool             `json:"has_more"`
+	Limit    int              `json:"limit"`
+	Offset   int              `json:"offset"`
 }

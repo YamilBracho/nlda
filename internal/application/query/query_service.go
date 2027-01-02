@@ -44,11 +44,16 @@ func (s *QueryService) ExecuteReadQuery(
 	ctx context.Context,
 	statement string,
 	limit int,
+	offset int,
 ) (*domquery.QueryResults, error) {
 
 	// 1. Reject negative limits.
 	if limit < 0 {
 		return nil, fmt.Errorf("limit must not be negative")
+	}
+
+	if offset < 0 {
+		return nil, fmt.Errorf("offset must not be negative")
 	}
 
 	// 2. Use defaultLimit when limit is zero.
@@ -68,5 +73,9 @@ func (s *QueryService) ExecuteReadQuery(
 		)
 	}
 
-	return s.repository.ExecuteReadQuery(ctx, statement, limit)
+	return s.repository.ExecuteReadQuery(
+		ctx,
+		statement,
+		limit,
+		offset)
 }

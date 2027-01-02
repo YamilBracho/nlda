@@ -28,6 +28,27 @@ func TestBusinessMetricValidator_ProfitUnavailable(t *testing.T) {
 	}
 }
 
+func TestBusinessMetricValidator_GrossProfitUnavailable(t *testing.T) {
+	validator := NewBusinessMetricValidator(
+		NewDefaultBusinessMetricCatalog(),
+	)
+
+	err := validator.Validate(
+		context.Background(),
+		"What are the top 5 customers by gross profit?",
+		testNorthwindSchemaContext(),
+	)
+
+	var unavailable *BusinessMetricUnavailableError
+	if !errors.As(err, &unavailable) {
+		t.Fatalf("expected BusinessMetricUnavailableError, got %v", err)
+	}
+
+	if unavailable.Metric != "Gross Profit" {
+		t.Errorf("expected metric Gross Profit, got %q", unavailable.Metric)
+	}
+}
+
 func TestBusinessMetricValidator_ProductCostUnavailable(t *testing.T) {
 	validator := NewBusinessMetricValidator(
 		NewDefaultBusinessMetricCatalog(),
@@ -209,6 +230,11 @@ func TestIdentifyRequestedMetrics(t *testing.T) {
 			name:     "revenue",
 			question: "What are the top 5 customers by revenue?",
 			expected: []string{"Revenue"},
+		},
+		{
+			name:     "gross profit",
+			question: "What are the top 5 customers by gross profit?",
+			expected: []string{"Gross Profit"},
 		},
 	}
 

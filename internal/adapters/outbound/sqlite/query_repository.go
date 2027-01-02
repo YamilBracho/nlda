@@ -60,10 +60,15 @@ func (qr *QueryRepository) ExecuteReadQuery(
 	ctx context.Context,
 	statement string,
 	limit int,
+	offset int,
 ) (*query.QueryResults, error) {
 
 	if limit <= 0 {
 		return nil, fmt.Errorf("query limit must be greater than zero")
+	}
+
+	if offset < 0 {
+		return nil, fmt.Errorf("query offset must not be negative")
 	}
 
 	if limit > qr.maxRows {
@@ -74,37 +79,55 @@ func (qr *QueryRepository) ExecuteReadQuery(
 		)
 	}
 
-	// Validate SQL before execution.
 	if err := validateReadOnlyQuery(statement); err != nil {
 		return nil, fmt.Errorf("validate SQL query: %w", err)
 	}
 
-	// Create context for this operation
-	// basically a timeout is set for this operation
 	queryCtx, cancel := context.WithTimeout(ctx, qr.timeout)
 	defer cancel()
 
-	// Executes query, returning rows from table
-	rows, err := qr.db.QueryContext(queryCtx, statement)
+	normalizedSQL, err := normalizeReadOnlyQuery(statement)
+	if err != nil {
+		return nil, fmt.Errorf("normalize SQL query: %w", err)
+	}
+
+	paginatedSQL := fmt.Sprintf(
+		"SELECT * FROM (%s) AS nlda_page LIMIT ? OFFSET ?",
+		normalizedSQL,
+	)
+
+	rows, err := qr.db.QueryContext(
+		queryCtx,
+		paginatedSQL,
+		limit+1,
+		offset,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("execute read query: %w", err)
 	}
 	defer rows.Close()
 
-	// Gets columns retrieved
 	columns, err := rows.Columns()
 	if err != nil {
 		return nil, fmt.Errorf("retrieve query columns: %w", err)
 	}
 
-	// Build result structure
 	results := &query.QueryResults{
 		RowCount: 0,
 		Columns:  columns,
 		Rows:     make([]map[string]any, 0),
+		HasMore:  false,
+		Limit:    limit,
+		Offset:   offset,
 	}
 
-	for results.RowCount < limit && rows.Next() {
+	for rows.Next() {
+
+		// An additional row indicates that the result was truncated.
+		if results.RowCount == limit {
+			results.HasMore = true
+			break
+		}
 
 		values := make([]any, len(columns))
 		valuePointers := make([]any, len(columns))

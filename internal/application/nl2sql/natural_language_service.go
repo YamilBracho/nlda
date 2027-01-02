@@ -61,12 +61,17 @@ func (s *NaturalLanguageService) Ask(
 	ctx context.Context,
 	question string,
 	limit int,
+	offset int,
 ) (*NaturalLanguageResult, error) {
 
 	question = strings.TrimSpace(question)
 
 	if question == "" {
 		return nil, ErrEmptyQuestion
+	}
+
+	if offset < 0 {
+		return nil, fmt.Errorf("offset cannot be negative")
 	}
 
 	// 1. Obtain database schema context.
@@ -109,13 +114,13 @@ func (s *NaturalLanguageService) Ask(
 		SchemaContext: schemaContext,
 	})
 	/////////////////////////////////////////////////////////////////
-if err := os.WriteFile(
-    "C:\\Users\\Yamil\\Documents\\_prog\\Go\\NLDA\\prompt.txt",
-    []byte(prompt),
-    0644,
-); err != nil {
-    return nil, fmt.Errorf("write debug prompt: %w", err)
-}
+	if err := os.WriteFile(
+		"C:\\Users\\Yamil\\Documents\\_prog\\Go\\NLDA\\prompt.txt",
+		[]byte(prompt),
+		0644,
+	); err != nil {
+		return nil, fmt.Errorf("write debug prompt: %w", err)
+	}
 
 	////////////////////////////////////////////////////////////////
 
@@ -145,12 +150,13 @@ if err := os.WriteFile(
 		ctx,
 		statement,
 		limit,
+		offset,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("execute generated SQL: %w", err)
 	}
 
-	//============================================
+	//////////////////////////////////////////////////////////////////////
 
 	result := NaturalLanguageResult{
 		Question:     question,
@@ -164,7 +170,7 @@ if err := os.WriteFile(
 		return nil, fmt.Errorf("get schema context: %w", err)
 	}
 
-	//============================================
+	//////////////////////////////////////////////////////////////////////
 
 	// 5. Return the complete result.
 	return &NaturalLanguageResult{
