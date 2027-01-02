@@ -31,6 +31,8 @@ var (
 	ErrEmptyPrompt   = errors.New("prompt cannot be empty")
 )
 
+// AnthropicProvider implements the LLMProvider interface 
+// for Anthropic.
 type AnthropicProvider struct {
 	client    messageClient
 	model     string

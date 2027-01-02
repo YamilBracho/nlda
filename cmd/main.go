@@ -15,7 +15,9 @@ import (
 	"os"
 )
 
+// ----------------------------------------------------------------
 // main
+// ----------------------------------------------------------------
 func main() {
 	if err := run(); err != nil {
 		slog.Error("NLDA terminated", "error", err)
@@ -23,7 +25,9 @@ func main() {
 	}
 }
 
+// ----------------------------------------------------------------
 // bootstrap applications
+// ----------------------------------------------------------------
 func run() error {
 	// ctx, stop := signal.NotifyContext(
 	// 	context.Background(),

@@ -46,7 +46,7 @@ func GetDbNameFromPath(absolutePath string) (string, error) {
 }
 
 // ----------------------------------------------------------------
-// Normalize two string before apply contains
+// Normalize two strings before apply contains
 // ----------------------------------------------------------------
 func ContainsFold(s, substr string) bool {
 	if substr == "" {
@@ -75,7 +75,7 @@ func AppendLine(path, line string) error {
 		}
 	}()
 
-	if _, err := fmt.Fprintln(f, line+"--------------------------\n"); err != nil {
+	if _, err := fmt.Fprintln(f, line+"\n--------------------------\n"); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 

@@ -65,6 +65,10 @@ func validateReadOnlyQuery(statement string) error {
 	return validateSingleStatement(statement)
 }
 
+// ----------------------------------------------------------------
+// validateWithMainStatement checks that a WITH statement is 
+// followed by a SELECT statement
+// ----------------------------------------------------------------
 func validateWithMainStatement(statement string, start int) error {
 	depth := 0
 
@@ -143,8 +147,10 @@ func validateWithMainStatement(statement string, start int) error {
 	)
 }
 
+// ----------------------------------------------------------------
 // normalizeReadOnlyQuery removes trailing SQL whitespace/comments
 // and an optional statement terminator.
+// ----------------------------------------------------------------
 func normalizeReadOnlyQuery(statement string) (string, error) {
 	statement = strings.TrimSpace(statement)
 

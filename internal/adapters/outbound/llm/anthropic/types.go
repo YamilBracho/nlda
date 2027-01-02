@@ -14,6 +14,9 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
 )
 
+
+// messageClient defines the interface for the 
+// Anthropic SDK client
 type messageClient interface {
 	New(
 		ctx context.Context,

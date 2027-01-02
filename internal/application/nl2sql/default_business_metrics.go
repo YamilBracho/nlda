@@ -8,8 +8,10 @@
 
 package nl2sql
 
+// ----------------------------------------------------------------
 // NewDefaultBusinessMetricCatalog creates the initial
 // in-memory catalog of business metrics.
+// ----------------------------------------------------------------
 func NewDefaultBusinessMetricCatalog() BusinessMetricCatalog {
 	metrics := []BusinessMetric{
 		{

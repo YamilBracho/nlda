@@ -8,6 +8,8 @@
 
 package query
 
+
+// Define Results of  query execution
 type QueryResults struct {
 	RowCount int              `json:"row_count"`
 	Columns  []string         `json:"columns"`

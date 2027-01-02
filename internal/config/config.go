@@ -38,7 +38,9 @@ type Config struct {
 	LLMMaxTokens int
 }
 
+// ----------------------------------------------------------------
 // Load reads and validates configuration values.
+// ----------------------------------------------------------------
 func Load() (*Config, error) {
 
 	warnings := []string{}
@@ -154,8 +156,10 @@ func Load() (*Config, error) {
 	}, nil
 }
 
+// ----------------------------------------------------------------
 // getEnvValue reads, parses and validates an environment variable.
 // It returns the fallback value and a warning when validation fails.
+// ----------------------------------------------------------------
 func getEnvValue[T any](
 	key string,
 	fallback T,
@@ -185,20 +189,31 @@ func getEnvValue[T any](
 	return parsed, ""
 }
 
+// ----------------------------------------------------------------
+// parseString parses a string value.
+// ----------------------------------------------------------------
 func parseString(value string) (string, error) {
 	return value, nil
 }
 
+// ----------------------------------------------------------------
+// parseInt parses an integer value.
+// ----------------------------------------------------------------
 func parseInt(value string) (int, error) {
 	return strconv.Atoi(value)
 }
 
+// ----------------------------------------------------------------
+// parseDuration parses a duration value.
+// ----------------------------------------------------------------
 func parseDuration(value string) (time.Duration, error) {
 	return time.ParseDuration(value)
 }
 
+// ----------------------------------------------------------------
 // loadDotEnv loads the .env file from the project root.
 // It returns a warning instead of writing directly to stdout.
+// ----------------------------------------------------------------
 func loadDotEnv() string {
 
 	_, filename, _, ok := runtime.Caller(0)

@@ -14,6 +14,9 @@ type Provider struct{}
 
 var _ nl2sql.LLMProvider = (*Provider)(nil)
 
+// ----------------------------------------------------------------
+// NewProvider creates a new instance of the LLM provider
+// ----------------------------------------------------------------
 func NewProvider() *Provider {
 	return &Provider{}
 }

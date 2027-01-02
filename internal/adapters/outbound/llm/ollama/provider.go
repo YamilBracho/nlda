@@ -36,10 +36,14 @@ var (
 	explanationHeader = regexp.MustCompile(`(?im)^Explanation:[ \t]*`)
 )
 
+// httpClient defines the interface for an HTTP client used to make 
+// requests to the Ollama API.
 type httpClient interface {
 	Do(req *http.Request) (*http.Response, error)
 }
 
+// chatRequest represents the payload sent to the Ollama API 
+// for generating SQL.
 type chatRequest struct {
 	Model    string        `json:"model"`
 	Messages []chatMessage `json:"messages"`
@@ -47,21 +51,28 @@ type chatRequest struct {
 	Options  chatOptions   `json:"options"`
 }
 
+// chatMessage represents a single message in the conversation 
+// with the Ollama API.
 type chatMessage struct {
 	Role    string `json:"role"`
 	Content string `json:"content"`
 }
 
+// chatOptions defines additional options for the 
+// Ollama API request.
 type chatOptions struct {
 	Temperature float64 `json:"temperature"`
 	NumPredict  int     `json:"num_predict"`
 }
 
+// chatResponse represents the response received 
+// from the Ollama API.
 type chatResponse struct {
 	Message chatMessage `json:"message"`
 	Done    bool        `json:"done"`
 }
 
+// Provider implements the LLMProvider interface for Ollama.
 type Provider struct {
 	client    httpClient
 	endpoint  string

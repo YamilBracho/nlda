@@ -120,6 +120,12 @@ var allowedReadOnlyPragmas = map[string]struct{}{
 
 var authorizerOnce sync.Once
 
+// ----------------------------------------------------------------
+// registerReadOnlyAuthorizer registers a read-only authorizer
+// with the SQLite driver. This authorizer enforces a security
+// policy that restricts SQL operations to read-only actions,
+// metadata inspection, and a predefined set of SQL functions.
+// ----------------------------------------------------------------
 func registerReadOnlyAuthorizer() {
 	authorizerOnce.Do(func() {
 		moderncsqlite.RegisterConnectionHook(
@@ -156,8 +162,10 @@ func registerReadOnlyAuthorizer() {
 	})
 }
 
+// ----------------------------------------------------------------
 // isAllowedReadOnlyPragma checks whether a PRAGMA
 // is permitted for schema inspection.
+// ----------------------------------------------------------------
 func isAllowedReadOnlyPragma(name string) bool {
 	_, allowed := allowedReadOnlyPragmas[strings.ToLower(name)]
 

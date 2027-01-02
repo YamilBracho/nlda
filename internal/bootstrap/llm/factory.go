@@ -38,6 +38,7 @@ func NewLLMProvider(
 
 	switch cfg.LLMProvider {
 
+	// ----------------------------------------------------------------	
 	case "anthropic":
 
 		if cfg.LLMAPIKey == "" {
@@ -68,6 +69,7 @@ func NewLLMProvider(
 
 		return provider, nil
 
+	// ----------------------------------------------------------------	
 	case "ollama":
 
 		provider, err := ollamaadapter.NewProvider(
@@ -89,6 +91,7 @@ func NewLLMProvider(
 
 		return provider, nil
 
+	// ----------------------------------------------------------------	
 	case "openai":
 
 		return nil, fmt.Errorf(
@@ -96,6 +99,7 @@ func NewLLMProvider(
 			cfg.LLMProvider,
 		)
 
+	// ----------------------------------------------------------------	
 	default:
 
 		return nil, fmt.Errorf(

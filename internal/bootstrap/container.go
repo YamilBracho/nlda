@@ -60,7 +60,9 @@ type dependencies struct {
 	) (*sdk.Server, error)
 }
 
+// ----------------------------------------------------------------
 // New creates a new application container.
+// ----------------------------------------------------------------
 func New(ctx context.Context) (*Container, error) {
 
 	deps := dependencies{
@@ -88,7 +90,10 @@ func New(ctx context.Context) (*Container, error) {
 	return newContainer(ctx, deps)
 }
 
-// newContainer builds the application using the provided dependencies.
+// ----------------------------------------------------------------
+// newContainer builds the application using the provided 
+// dependencies.
+// ----------------------------------------------------------------
 func newContainer(
 	ctx context.Context,
 	deps dependencies,
@@ -204,7 +209,9 @@ func newContainer(
 	}, nil
 }
 
+// ----------------------------------------------------------------
 // Close releases the container's resources.
+// ----------------------------------------------------------------
 func (c *Container) Close() error {
 	if c != nil && c.DB != nil {
 		return c.DB.Close()

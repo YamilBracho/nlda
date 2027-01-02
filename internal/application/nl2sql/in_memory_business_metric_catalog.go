@@ -18,7 +18,10 @@ type InMemoryBusinessMetricCatalog struct {
 	metrics map[string]BusinessMetric
 }
 
-// NewInMemoryBusinessMetricCatalog creates an in-memory metric catalog.
+// ----------------------------------------------------------------
+// NewInMemoryBusinessMetricCatalog creates an in-memory metric 
+// catalog.
+// ----------------------------------------------------------------
 func NewInMemoryBusinessMetricCatalog(
 	metrics []BusinessMetric,
 ) *InMemoryBusinessMetricCatalog {
@@ -40,7 +43,9 @@ func NewInMemoryBusinessMetricCatalog(
 	return catalog
 }
 
+// ----------------------------------------------------------------
 // GetMetric retrieves a metric by name.
+// ----------------------------------------------------------------
 func (c *InMemoryBusinessMetricCatalog) GetMetric(
 	ctx context.Context,
 	name string,
@@ -64,6 +69,10 @@ func (c *InMemoryBusinessMetricCatalog) GetMetric(
 	return &metric, nil
 }
 
+// ----------------------------------------------------------------
+// normalizeMetricName normalizes a metric name by trimming 
+// whitespace
+// ----------------------------------------------------------------
 func normalizeMetricName(name string) string {
 	return strings.ToLower(strings.TrimSpace(name))
 }

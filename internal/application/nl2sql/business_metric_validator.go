@@ -21,7 +21,9 @@ type BusinessMetricValidator struct {
 	catalog BusinessMetricCatalog
 }
 
+// ----------------------------------------------------------------
 // NewBusinessMetricValidator creates a new validator.
+// ----------------------------------------------------------------
 func NewBusinessMetricValidator(
 	catalog BusinessMetricCatalog,
 ) *BusinessMetricValidator {
@@ -30,8 +32,10 @@ func NewBusinessMetricValidator(
 	}
 }
 
+// ----------------------------------------------------------------
 // BusinessMetricUnavailableError represents a business metric
 // that cannot be calculated with the available database schema.
+// ----------------------------------------------------------------
 type BusinessMetricUnavailableError struct {
 	Metric      string
 	Explanation string
@@ -41,7 +45,9 @@ func (e *BusinessMetricUnavailableError) Error() string {
 	return fmt.Sprintf("%s: %s", e.Metric, e.Explanation)
 }
 
+// ----------------------------------------------------------------
 // Validate checks whether the requested metric can be calculated.
+// ----------------------------------------------------------------
 func (v *BusinessMetricValidator) Validate(
 	ctx context.Context,
 	question string,
@@ -77,6 +83,10 @@ func (v *BusinessMetricValidator) Validate(
 	return nil
 }
 
+// ----------------------------------------------------------------
+// identifyRequestedMetrics identifies business metrics mentioned 
+// in the question.
+// ----------------------------------------------------------------
 func identifyRequestedMetrics(question string) []string {
 	var metrics []string
 
@@ -134,6 +144,9 @@ func identifyRequestedMetrics(question string) []string {
 	return metrics
 }
 
+// ----------------------------------------------------------------
+// validateMetric validates a single metric and its dependencies.
+// ----------------------------------------------------------------
 func (v *BusinessMetricValidator) validateMetric(
 	ctx context.Context,
 	metricName string,
@@ -214,6 +227,10 @@ func (v *BusinessMetricValidator) validateMetric(
 	return nil
 }
 
+// ----------------------------------------------------------------
+// hasTableColumn checks if a specific column exists in a given table
+// within the provided schema context.
+// ----------------------------------------------------------------
 func hasTableColumn(
 	schemaContext string,
 	tableName string,
@@ -260,6 +277,10 @@ func hasTableColumn(
 	return false
 }
 
+// ----------------------------------------------------------------
+// containsAny checks if the given value contains any of the 
+// specified terms.
+// ----------------------------------------------------------------
 func containsAny(value string, terms ...string) bool {
 	for _, term := range terms {
 		if strings.Contains(value, term) {

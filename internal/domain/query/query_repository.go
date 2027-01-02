@@ -10,6 +10,8 @@ package query
 
 import "context"
 
+
+// Define the interface for executing database queries	
 type QueryRepository interface {
 	ExecuteReadQuery(
 		ctx context.Context,

@@ -30,6 +30,9 @@ type SQLPromptInput struct {
 	SchemaContext string
 }
 
+
+// NaturalLanguageResult represents the result of processing
+// a natural language question
 type NaturalLanguageResult struct {
 	Question     string                 `json:"question"`
 	SQL          string                 `json:"sql"`

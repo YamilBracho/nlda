@@ -116,7 +116,9 @@ func findTableIndex(
 // Return tables related with the selected table
 // Outgoing: requested table references another table.
 // ----------------------------------------------------------------
-func collectOutgoingRelationships(table domain.DatabaseObject) []TableRelationship {
+func collectOutgoingRelationships(
+	table domain.DatabaseObject,
+) []TableRelationship {
 
 	relationships := make([]TableRelationship, 0, len(table.ForeignKeys))
 
@@ -147,7 +149,8 @@ func collectIncomingRelationships(
 	var relationships []TableRelationship
 
 	for _, obj := range objects {
-		if strings.EqualFold(obj.Type, "view") || strings.EqualFold(obj.Name, targetTable) {
+		if strings.EqualFold(obj.Type, "view") || 
+		   strings.EqualFold(obj.Name, targetTable) {
 			continue
 		}
 		relationships = append(

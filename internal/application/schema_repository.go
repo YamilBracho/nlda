@@ -13,6 +13,7 @@ import (
 	"nlda/internal/domain"
 )
 
+
 // Contract any adapter has to implement to get the data schema
 // You could create adapter for PostgreSQL, SQL Server,..
 type SchemaRepository interface {

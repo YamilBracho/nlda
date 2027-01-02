@@ -18,7 +18,6 @@ import "github.com/google/jsonschema-go/jsonschema"
 // It is common that fields with null value are mapped to null
 // or not include in the final json output
 // ----------------------------------------------------------------
-
 func normalizeSchema(schema *jsonschema.Schema) {
 	if schema == nil {
 		return

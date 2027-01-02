@@ -51,7 +51,9 @@ func NewSchemaRepository(
 // The first time loads from database and save in cache
 // next calls use cache
 // ---------------------------------------------------------------------
-func (sr *SchemaRepository) GetSchema(ctx context.Context) (*domain.DatabaseSchema, error) {
+func (sr *SchemaRepository) GetSchema(
+	ctx context.Context,
+) (*domain.DatabaseSchema, error) {
 	sr.mu.RLock()
 	if sr.cacheLoaded {
 		schema := sr.cachedSchema
